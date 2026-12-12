@@ -1,0 +1,41 @@
+<!--
+<druh id="" info=""></druh>
+<pot  id="" info=""></pot>
+-->
+<rodokFriedel>
+<pot id="171" info="Otto Friedl"><druh id="172" info="Marie Šenkýřová"></druh>
+    <pot id="177" info="Erich Friedl"></pot>
+    <pot id="173" info="Olina Friedlová"><druh id="179" info="Hubert Linhart"></druh>
+        <pot id="180" info="Jiří"></pot>
+        <pot id="181" info="Jaroslav"></pot>
+    </pot>
+    <pot id="174" info="Otto Friedl"><druh id="182" info="Erika Deml"></druh>
+        <pot id="183" info="Eva Friedlová"></pot>
+        <pot id="184" info="Jaroslav Friedl"></pot>
+    </pot>
+    <pot id="178" info="Erich Friedl"><druh id="204" info="Jana Svobodová"></druh>
+        <pot id="196" info="Jana Friedlová"><druh id="197" info="Zdeněk Řezáček"></druh>
+            <pot id="168" info="Šárka Řezáčková"><druh id="0" info="Martin Fišer"></druh>
+                <pot  id="169" info="Laura Fišerová 17.1.2020"></pot>
+                <pot id="191" info="Mia Fišerova 2022"></pot>
+                <pot id="195" info="Ameli Fišerova 2024"></pot>
+            </pot>
+            <pot id="203" info="Klára Řezáčková">
+            </pot>
+        </pot>
+        <pot id="198" info="Roman Friedl"><druh id="199" info=""></druh>
+            <pot  id="200" info="Romana Friedlova"></pot>
+            <pot  id="201" info="David Friedl"></pot>
+            <pot  id="202" info="Dan Friedl"></pot>
+        </pot>
+    </pot>
+    <pot id="175" info="Silva Friedlová"><druh id="185" info="Jaroslav Bažil"></druh>
+        <pot id="186" info="Jaroslav Bažil"></pot>
+        <pot id="187" info="Pavel Bažil"></pot>
+    </pot>
+    <pot id="176" info="Miroslav Friedl"><druh id="188" info="Marie Krejčí"></druh>
+        <pot id="189" info="Miroslav Friedl"></pot>
+        <pot id="190" info="Irena Friedlova"></pot>
+    </pot>
+</pot>
+</rodokFriedel>

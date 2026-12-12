@@ -1,0 +1,30 @@
+<!--
+<druh id="" info=""></druh>
+<pot  id="" info=""></pot>
+-->
+<rodokSvobodovi>
+<pot id="205" info="Cyril Svoboda"><druh id="206" info="Vlasta Fučíková"></druh>
+      <pot id="207" info="Josef Svoboda"><druh id="208" info="Marie Šindelková"></druh>
+     </pot>
+      <pot id="204" info="Jana Svobodová"><druh id="178" info="Friedl Erich"></druh>
+	  <pot id="196" info="Jana Friedlová"><druh id="197" info="Zdeněk Řezáček"></druh>
+	            <pot id="203" info="Klára Řezáčková">
+		   </pot>
+		   <pot id="168" info="Šárka Řezáčková"><druh id="0" info="Martin Fišer"></druh>
+					<pot  id="169" info="Laura Fišerová 17.1.2020"></pot>
+					<pot id="191" info="Mia Fišerova 2022"></pot>
+					<pot id="195" info="Ameli Fišerova 2024"></pot>
+		   </pot>
+	   </pot>
+	   <pot id="198" info="Roman Friedl"><druh id="199" info=""></druh>
+		<pot  id="200" info="Romana"></pot>
+		<pot  id="201" info="Romana"></pot>
+		<pot  id="202" info=""></pot>
+	   </pot>
+    </pot>
+    <pot id="209" info="Jaroslava Svobodová"><druh id="210" info="Josef Kučera"></druh>
+    </pot>
+    <pot id="211" info="Vlasta Svobodová"><druh id="212" info="Jaroslav Jankel"></druh>
+     </pot>
+</pot>
+</rodokSvobodovi>

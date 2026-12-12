@@ -1,0 +1,251 @@
+<!--
+<pot id=""  info=""></pot>
+<druh id=""  info="" ></druh>
+-->
+<rodokmen> 
+    <pot jm="Thomas" pr="Bárta" nar="" um="" id="143"><druh jm="Anna" pr="" nar="" um="" id="144" ht=""></druh>
+     <pot jm="Maria Anna" pr="Bártová" nar="7.6.1777" um="" id="16" ht="16.html"></pot>
+     <pot jm="Anna" pr="Bártová" nar="18.4.1781" um="" id="152" ht="152.html"> 
+     </pot> 
+     <pot jm="Maria Anna" pr="Bártová" nar="6.7.1783" um="6.11.1850" id="142" ht="142.html"><druh jm="Martin" pr="Podhorský" nar="1781" um="" id="1" ht="1.html"></druh>
+      <pot jm="Josef" pr="Podhorský" nar="9.3.1808" um="20.6.1867" id="3" ht="3.html"> <druh jm="Rosálie" pr="Pravdová" nar="1817" um="19.12.1887" id="4" ht="4.html"></druh>
+       <pot jm="Prokop" pr="Podhorský" nar="1840" um="23.5.1846" id="2" ht="2.html"> 
+       </pot> 
+       <pot jm="František" pr="Podhorský" nar="19.11.1843" um="" id="5" ht="5.html"><druh jm="Anna" pr="Staňková" nar="6.2.1850" um="" id="6" ht="6.html"></druh>
+        <pot jm="Josef" pr="Podhorský" nar="11.4.1878" um="22.6.1878" id="147" ht="147.html">
+        </pot> 
+        <pot jm="Josef" pr="Podhorský" nar="7.9.1879" um="23.3.1880" id="148" ht="148.html">
+        </pot> 
+        <pot jm="Františka" pr="Podhorská" nar="22.5.1881" um="17.5.1888" id="146" ht="146.html"> 
+        </pot> 
+        <pot jm="Karel" pr="Podhorský" nar="26.11.1886" um="31.1.1893" id="149" ht="149.html"> 
+        </pot> 
+        <pot jm="Karel" pr="Podhorský" nar="2.8.1893" um="2.2.1894" id="150" ht="150.html">
+        </pot> 
+        <pot jm="Josef Karel" pr="Podhorský" nar="29.2.1896" um="23.2.1897" id="140" ht="140.html"> 
+        </pot> 
+        <pot jm="František" pr="Podhorský" nar="11.8.1870" um="1950" id="7" ht="7.html"> <druh jm="Barbora" pr="Vacková" nar="1883" um="4.1943" id="8" ht="8.html"></druh>
+         <pot jm="Karel" pr="Podhorský" nar="" um="" id="48" ht="48.html"> <druh jm="Růžena" pr="" nar="" um="" id="49" ht="49.html"></druh>
+          <pot jm="Karel" pr="Podhorský" nar="" um="" id="50" ht=""> 
+          </pot> 
+          <pot jm="Jiří" pr="Podhorský" nar="" um="" id="51" ht=""> 
+          </pot> 
+         </pot> 
+         <pot jm="Anna" pr="Podhorská" nar="1906" um="1950" id="52" ht="52.html"><druh jm="Josef" pr="Maleček" nar="1905" um="1982" id="53" ht="53.html"></druh>
+          <pot jm="Anna" pr="Malečková" nar="27.5.1936" um="" id="54" ht="54.html"><druh jm="Jan" pr="Strnad" nar="" um="" id="55" ht="55.html"></druh>
+           <pot jm="Olda" pr="Zuzák" nar="" um="" id="56" ht="56.html"> 
+           </pot> 
+           <pot jm="Mojmír" pr="Strnad" nar="" um="" id="57" ht="57.html">
+           </pot> 
+          </pot> 
+          <pot jm="Josef" pr="Maleček" nar="" um="" id="58" ht="58.html"> <druh jm="Hana" pr="Knittichová" nar="" um="" id="59" ht="59.html"></druh>
+           <pot jm="Josef" pr="Maleček" nar="" um="" id="60" ht="60.html"> <druh jm="Hana" pr="Rompalová" nar="" um="" id="61" ht="61.html"></druh>
+            <pot jm="Josef" pr="Maleček" nar="" um="" id="62" ht="">
+            </pot> 
+            <pot jm="Amálie" pr="Malečková" nar="" um="" id="63" ht=""> 
+            </pot> 
+            <pot jm="Matyáš" pr="Maleček" nar="" um="" id="64" ht="">
+            </pot> 
+           </pot> 
+           <pot jm="Martin" pr="Maleček"  id="65" ht="65.html"><druh jm="Vendula" pr="" nar="" um="" id="66" ht=""></druh>
+            <pot jm="Lukáš" pr="Maleček"  id="67" ht="">
+            </pot> 
+            <pot jm="Adam" pr="Maleček"  id="68" ht="">
+            </pot> 
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="František" pr="Podhorský"  id="25" ht="25.html"><druh jm="Anežka" pr="Zochová" nar="3.10.1911" um="" id="26" ht="26.html"></druh>
+          <pot jm="Jana" pr="Podhorská"  id="27" ht="27.html"><druh jm="Jaroslav" pr="Vladař" nar="" um="" id="28" ht=""></druh>
+           <pot jm="Jana" pr="Vladařová" nar="1.1.1966" um="" id="29" ht=""><druh jm="Ivo" pr="Král" nar="" um="" id="30" ht=""></druh>
+            <pot jm="Simona" pr="Králová" nar="22.4.1989" um="" id="31" ht=""> 
+            </pot> 
+            <pot jm="Monika" pr="Králová" nar="22.10.1989" um="" id="32" ht=""> 
+            </pot> 
+           </pot> 
+           <pot jm="Iva" pr="Vladařová" nar="20.8.1967" um="" id="33" ht=""><druh jm="Ivan" pr="Šulc" nar="" um="" id="34" ht=""></druh>
+            <pot jm="David" pr="Šulc" nar="27.3.1992" um="" id="35" ht=""> 
+            </pot> 
+            <pot jm="Silvie" pr="Šulcová" nar="2.5.1998" um="" id="36" ht="">
+            </pot> 
+           </pot> 
+          </pot> 
+          <pot jm="Jaroslava" pr="Podhorská" nar="12.1.1948" um="" id="37" ht=""> <druh jm="Roman" pr="Petroušek" nar="1.5.1946" um="" id="38" ht="38.html"></druh>
+           <pot jm="Hana" pr="Petroušková" nar="14.12.1972" um="" id="39" ht="39.html"> <druh jm="Petr" pr="Jizba" nar="14.2.1967" um="" id="40" ht="40.html"></druh>
+            <pot jm="Anežka" pr="Jizbová" nar="23.9.2002" um="" id="41" ht="41.html">
+            </pot> 
+            <pot jm="Klára" pr="Jizbová" nar="16.11.2007" um="" id="136" ht="">
+            </pot> 
+            <pot jm="Jan" pr="Jizba" nar="27.4.2009" um="" id="137" ht=""> 
+            </pot> 
+           </pot> 
+           <pot jm="Roman" pr="Petroušek" nar="12.1.1971" um="" id="42" ht="42.html"><druh jm="Lenka" pr="Švecová" nar="" um="" id="138" ht=""></druh>
+            <pot jm="Silvie" pr="Petroušková" nar="2.5.1992" um="" id="43" ht="">
+            </pot> 
+            <pot jm="Natálie" pr="Petroušková" nar="22.2.1998" um="" id="44" ht="">
+            </pot> 
+           </pot> 
+           <pot jm="Jaroslav" pr="Petroušek" nar="14.12.1972" um="" id="45" ht="45.html"> <druh jm="Martina" pr="Smolová" nar="" um="" id="46" ht="46.html"></druh>
+            <pot jm="Filip" pr="Petroušek" nar="29.8.1997" um="" id="47" ht=""> 
+            </pot> 
+            <pot jm="Adam" pr="Petroušek" nar="16.12.2003" um="" id="139" ht=""> 
+            </pot> 
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="Josef" pr="Podhorský" nar="" um="1.1966" id="69" ht="69.html"> <druh jm="Marie" pr="Malcová" nar="1908" um="" id="70" ht="70.html"></druh>
+          <pot jm="Josef" pr="Podhorský" nar="" um="" id="71" ht="71.html"> <druh jm="Marie" pr="Prosová" nar="" um="" id="72" ht="72.html"></druh>
+          </pot> 
+          <pot jm="Ladislav" pr="Podhorský" nar="1944" um="1965" id="73" ht="73.html"> 
+          </pot> 
+          <pot jm="Marie" pr="Podhorská" nar="" um="" id="74" ht="74.html">
+          </pot> 
+          <pot jm="Jaroslava" pr="Podhorská" nar="" um="" id="75" ht="75.html"><druh jm="Emil" pr="Brabec" nar="" um="" id="76" ht="76.html"></druh>
+           <pot jm="Dana" pr="Brabcová" nar="" um="" id="77" ht=""> <druh jm="" pr="Mošovský" nar="" um="" id="78" ht=""></druh>
+            <pot jm="Lucie" pr="Mošovská" nar="" um="" id="79" ht=""> 
+            </pot> 
+           </pot> 
+           <pot jm="Vladimír" pr="Brabec" nar="" um="" id="80" ht=""><druh jm="Dana" pr="" nar="" um="" id="81" ht=""></druh> 
+            <pot jm="Markéta" pr="Brabcová" nar="" um="" id="82" ht=""> 
+            </pot> 
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="Rosálie" pr="Podhorská" nar="1898" um="1978" id="9" ht="9.html"><druh jm="Jan" pr="Kalous" nar="4.1.1892" um="1970" id="10" ht="10.html"></druh> 
+          <pot jm="Jaroslav" pr="Kalous" nar="2.2.1928" um="29.12.2001" id="23" ht="23.html"> 
+          </pot> 
+          <pot jm="Růžena" pr="Kalousová" nar="24.5.1929" um="21.10.2013" id="11" ht="11.html"><druh jm="Jan" pr="Fischer" nar="26.11.1931" um="10.12.1992" id="12" ht="12.htm"></druh>
+           <pot jm="Jiří" pr="Fischer" nar="23.9.1958" um="" id="13" ht=""><druh jm="Jana" pr="Nedvědová" nar="29.12.1964" um="" id="14" ht="14.html"></druh>
+            <pot jm="Jiří" pr="Fišer" nar="23.11.1984" um="" id="15" ht=""><druh id="167" info="Lenka Karlinová" ></druh>
+			<pot id="192" info="Rozalie Fišer"></pot>
+            </pot> 
+            <pot jm="Martin" pr="Fišer" nar="20.3.1986" um="" id="0" ht="0.html"><druh id="168" info="Šárka Řezáčková" ></druh>
+			<pot id="169" info="Laura Fiserova"></pot>
+			<pot id="191" info="Mia Fiserova"></pot>
+		         <pot id="195" info="Ameli Fišerova"></pot>		
+            </pot> 
+           </pot> 
+           <pot jm="Vladimír" pr="Fischer" nar="24.6.1961" um="" id="17" ht="17.html"> <druh jm="Helena" pr="Lakotová" nar="" um="" id="18" ht="18.html"></druh>
+            <pot jm="Lucie" pr="Sedláková" nar="" um="" id="19" ht="19.html">
+             <pot jm="Nadia" pr="Murray" nar="" um="" id="20" ht=""> 
+             </pot> 
+             <pot jm="Lilah" pr="Murray" nar="" um="" id="21" ht=""> 
+             </pot> 
+            </pot> 
+            <pot jm="Philip" pr="Fischer" nar="24.10.1991" um="" id="22" ht=""><druh id="170"  info="Jessica Fischer" ></druh>
+                                <pot id="193"  info="Emerson"></pot>
+                                <pot id="194"  info="Miroslav"></pot>
+            </pot> 
+           </pot> 
+          </pot> 
+          <pot jm="Marie" pr="Kalousová" nar="24.5.1929" um="23.10.1998" id="24" ht="24.html">
+          </pot> 
+         </pot> 
+         <pot jm="Jaroslav" pr="Podhorský" nar="10.3.1915" um="6.2.1986" id="83" ht="83.html"> <druh jm="Emílie" pr="Fialová" nar="" um="" id="84" ht="84.html"></druh>
+          <pot jm="Jaroslava" pr="Podhorská" nar="4.6.1947" um="" id="85" ht="85.html"> <druh jm="Karel" pr="Krym" nar="4.12.1946" um="24.1.1997" id="86" ht=""></druh>
+           <pot jm="Petr" pr="Krym" nar="14.6.1977" um="" id="87" ht="87.html"> 
+           </pot> 
+           <pot jm="Pavel" pr="Krym" nar="10.4.1982" um="" id="88" ht="88.html"><druh jm="Jindra" pr="Kubešová" nar="" um="" id="161" ht=""></druh> 
+            <pot jm="Ondřej" pr="Krym" nar="30.11.2014" um="" id="162" ht=""> 
+            </pot> 
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="Jindřich" pr="Podhorský" nar="" um="" id="89" ht="89.html"><druh jm="Marie" pr="Jungvirtová" nar="" um="" id="90" ht="90.html"></druh> 
+          <pot jm="Jindra" pr="Podhorská" nar="1943" um="1992" id="91" ht="91.html"><druh jm="Jindřich" pr="Fouček" nar="1938" um="" id="92" ht=""></druh>
+           <pot jm="Ivana" pr="Foučková" nar="" um="" id="93" ht=""><druh jm="Zdeněk" pr="Kučera" nar="" um="" id="94" ht="94.html"></druh>
+            <pot jm="Daniel" pr="Kučera" nar="" um="" id="95" ht=""> 
+            </pot> 
+            <pot jm="Tereza" pr="Kučerová" nar="" um="" id="96" ht=""> 
+            </pot> 
+           </pot> 
+          </pot> 
+          <pot jm="Miroslav" pr="Podhorský" nar="" um="" id="97" ht=""><druh jm="Hana" pr="Mrázová" nar="" um="" id="98" ht=""></druh>
+           <pot jm="Lenka" pr="Podhorská" nar="" um="" id="99" ht=""><druh jm="Jaroslav" pr="Šulc" nar="" um="" id="100" ht=""></druh>
+            <pot jm="Dominik" pr="Šulc" nar="" um="" id="101" ht="">
+            </pot> 
+            <pot jm="Martin" pr="Šulc" nar="" um="" id="102" ht="">
+            </pot> 
+           </pot> 
+           <pot jm="Zbyněk" pr="Podhorský" nar="" um="" id="103" ht=""> <druh jm="Kateřina" pr="" nar="" um="" id="163" ht=""></druh>
+            <pot jm="Kateřina" pr="Podhorská" nar="" um="" id="164" ht="">
+            </pot> 
+            <pot jm="Vojtěch" pr="Podhorský" nar="" um="" id="165" ht="">
+            </pot> 
+            <pot jm="Matěj" pr="Podhorský" nar="2012" um="" id="166" ht=""> 
+            </pot> 
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="Ladislav" pr="Podhorský" nar="7.1976" um="" id="104" ht="104.html"> <druh jm="Marie" pr="Horáčková" nar="" um="" id="105" ht="105.html"></druh>
+          <pot jm="Roman" pr="Podhorský" nar="10.3.1947" um="12.2006" id="106" ht="106.html"><druh jm="Alena" pr="" nar="" um="" id="107" ht=""></druh>
+           <pot jm="Roman" pr="Podhorský" nar="" um="" id="108" ht="">
+           </pot> 
+           <pot jm="Radek" pr="Podhorský" nar="" um="" id="109" ht=""> 
+           </pot> 
+           <pot jm="Martin" pr="Podhorský" nar="" um="" id="110" ht=""> 
+           </pot> 
+          </pot> 
+          <pot jm="Ladislav" pr="Podhorský" nar="7.3.1945" um="" id="111" ht="111.html"> <druh jm="Naďa" pr="Kozlová" nar="7.7.1950" um="" id="112" ht="112.html"></druh>
+           <pot jm="Tomáš" pr="Podhorský" nar="14.2.1974" um="" id="113" ht=""><druh jm="Hana" pr="Tůmová" nar="19.3.1975" um="" id="114" ht=""></druh> 
+            <pot jm="Lukáš" pr="Podhorský" nar="10.7.2006" um="" id="115" ht=""> 
+            </pot> 
+            <pot jm="Martin" pr="Podhorský" nar="7.8.2009" um="" id="153" ht=""> 
+            </pot> 
+           </pot> 
+           <pot jm="Jana" pr="Podhorská" nar="15.2.1976" um="" id="116" ht="">
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="Marie" pr="Podhorská" nar="" um="" id="117" ht="117.html"> <druh jm="František" pr="Uhlík" nar="16.2.1898" um="" id="118" ht="118.html"></druh>
+          <pot jm="Anna" pr="Uhlíková" nar="14.3.1937" um="" id="119" ht=""><druh jm="Eduard" pr="Kočí" nar="5.12.1936" um="" id="120" ht="120.html"></druh>
+           <pot jm="Jiří" pr="Kočí" nar="10.12.1966" um="" id="121" ht="121.html"> <druh jm="Olga" pr="Školová" nar="29.3.1969" um="" id="122" ht=""></druh> 
+            <pot jm="Dominika" pr="Kočí" nar="21.5.1989" um="" id="123" ht=""> 
+            </pot> 
+            <pot jm="Jiří" pr="Kočí" nar="2.6.1987" um="" id="124" ht=""> 
+            </pot> 
+           </pot> 
+           <pot jm="Eduard" pr="Kočí" nar="28.5.2002" um="2002" id="125" ht="125.html"> <druh jm="Marie" pr="Holáková" nar="" um="" id="126" ht=""></druh>
+            <pot jm="Kristýna" pr="Kočí" nar="31.3.1987" um="" id="127" ht=""> 
+            </pot> 
+            <pot jm="Marie" pr="Kočí" nar="25.2.1984" um="" id="128" ht=""> 
+            </pot> 
+           </pot> 
+          </pot> 
+          <pot jm="František" pr="Uhlík" nar="23.10.1938" um="7.9.1990" id="129" ht=""> <druh jm="Marie" pr="Komrzková" nar="16.4.1945" um="" id="130" ht="130.html"></druh>
+           <pot jm="Jiří" pr="Uhlík" nar="1961" um="" id="131" ht=""> <druh jm="Eva" pr="Velková" nar="" um="" id="132" ht="132.html"></druh>
+           </pot> 
+           <pot jm="Irena" pr="Uhlíková" nar="" um="" id="133" ht=""><druh jm="Oldřich" pr="Hadrava" nar="" um="" id="134" ht=""></druh>
+           </pot> 
+          </pot> 
+         </pot> 
+         <pot jm="Václav" pr="Podhorský" nar="" um="" id="135" ht="135.html"> 
+         </pot> 
+        </pot> 
+        <pot jm="Marie" pr="Podhorská" nar="24.2.1873" um="1902" id="154" ht="154.html"><druh jm="Karel" pr="Sluka" nar="" um="" id="155" ht=""></druh>
+         <pot jm="Marie" pr="Sluková" nar="1896" um="1973" id="156" ht="">
+         </pot> 
+         <pot jm="Růžena" pr="Sluková" nar="1898" um="1990" id="157" ht="">
+         </pot> 
+         <pot jm="Karel" pr="Sluka" nar="6.11.1899" um="14.11.1899" id="158" ht=""> 
+         </pot> 
+         <pot jm="Karel František" pr="Sluka" nar="1900" um="1918" id="159" ht=""> 
+         </pot> 
+        </pot> 
+        <pot jm="Růžena" pr="Podhorská" nar="" um="1974" id="160" ht="160.html"> 
+        </pot> 
+       </pot> 
+       <pot jm="Anna" pr="Podhorská" nar="1847" um="14.5.1867" id="151" ht="151.html"> 
+       </pot> 
+      </pot> 
+      <pot jm="Anna" pr="Podhorská" nar="1807" um="22.8.1813" id="145" ht="145.html"> 
+      </pot> 
+     </pot> 
+     <pot jm="Thomas" pr="Bárta" nar="6.7.1983" um="" id="141" ht="141.html"> 
+     </pot> 
+    </pot> 
+</rodokmen>
+<!--
+166
+7.10.2015
+-->

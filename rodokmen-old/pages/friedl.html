@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rodokmen – friedl</title>
+<style>
+  :root {
+    --line: #cfcfcf;
+    --card-bg: #ffffff;
+    --shadow: 0 2px 8px rgba(0,0,0,.12);
+    --accent: #c62828;
+    --text: #333;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color: var(--text);
+    background-color: #f5f5f5;
+    overflow: hidden; /* stage handles gestures */
+  }
+
+  /* Pan/zoom stage */
+  .stage {
+    position: relative;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    background-image:
+      linear-gradient(to right, rgba(0,0,0,.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0,0,0,.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: grab;
+    touch-action: none;            /* smooth pointer events on mobile */
+    overscroll-behavior: none;     /* avoid rubber-banding */
+  }
+  .stage:active { cursor: grabbing; }
+
+  .canvas {
+    transform-origin: 0 0;
+    will-change: transform;
+    transform: translate3d(0,0,0);
+    padding: 30px 40px 60px;
+    width: max-content;
+    contain: layout paint;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+    z-index: 50;
+  }
+  .btn {
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-width: 44px;
+    min-height: 44px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    background: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn:hover { background: #f3f3f3; }
+
+  /* Tree layout */
+  .tree ul {
+    padding-top: 22px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+  }
+  .tree li {
+    list-style-type: none;
+    text-align: center;
+    position: relative;
+    padding: 22px 10px 0 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Connectors */
+  .tree li::before, .tree li::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 50%;
+    border-top: 2px solid var(--line);
+    width: 50%;
+    height: 22px;
+  }
+  .tree li::after {
+    right: auto;
+    left: 50%;
+    border-left: 2px solid var(--line);
+  }
+  .tree li:only-child::before, .tree li:only-child::after { display: none; }
+  .tree li:only-child { padding-top: 0; }
+  .tree li:first-child::before { border: 0; }
+  .tree li:last-child::after { border: 0; }
+
+  .tree ul::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    border-left: 2px solid var(--line);
+    width: 0;
+    height: 22px;
+  }
+
+  /* Large-tree performance: skip rendering offscreen subtrees */
+  li.branch {
+    transition: opacity 180ms ease, transform 180ms ease;
+    content-visibility: auto;
+    contain-intrinsic-size: 360px 240px;
+  }
+  li.branch.removing {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  .node { position: relative; display: inline-block; }
+
+  /* Delete button */
+  .del {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+    cursor: pointer;
+    font-weight: 800;
+    line-height: 30px;
+    padding: 0;
+    user-select: none;
+  }
+  .del:hover { background: #ffecec; }
+
+  .nodeBtns{
+    position:absolute;
+    top:-10px;
+    right:-10px;
+    display:flex;
+    gap:6px;
+    z-index:11;
+  }
+
+  /* Focus (solo) button */
+  .focus {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+    cursor: pointer;
+    font-weight: 900;
+    line-height: 30px;
+    padding: 0;
+    user-select: none;
+  }
+  .focus:hover { background: #eef6ff; }
+  .focus.active { outline: 2px solid rgba(25,118,210,.45); }
+
+  /* Hide branches when focusing */
+  li.branch.hidden { display: none !important; }
+
+
+  /* Couple */
+  .couple {
+    display: inline-flex;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  /* Card */
+  .card {
+    width: 260px;
+    background: var(--card-bg);
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+    position: relative;
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+    padding: 12px 14px 12px 10px;
+    contain: layout paint style;
+  }
+  .card .topbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5px;
+    background: var(--accent);
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+  }
+  .card.spouse .topbar { background: #455a64; }
+
+  .avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #ddd;
+    display: grid;
+    place-items: center;
+    margin-left: 6px;
+    position: relative;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar .initials {
+    position: absolute;
+    font-weight: 700;
+    color: #444;
+    letter-spacing: .5px;
+  }
+  .avatar.has-img .initials { display: none; }
+
+  .txt { text-align: left; }
+  .name {
+    font-size: 12px;
+    letter-spacing: .7px;
+    color: #666;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name a { color: inherit; text-decoration: none; }
+  .name a:hover { text-decoration: underline; }
+  .subtitle {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.25;
+    min-height: 18px;
+  }
+
+  .tree > ul > li { padding-top: 0; }
+  .tree > ul::before { display: none; }
+
+  /* Prevent text selection while panning */
+  .panning * { user-select: none !important; }
+
+  /* Mobile-friendly: reduce paint + fit better */
+  @media (max-width: 768px) {
+    :root { --shadow: none; }
+    body { background-color: #fafafa; }
+    .stage { background-image: none; }
+    .canvas { padding: 18px 14px 44px; }
+
+    /* Hide connector lines on small screens (big paint win) */
+    .tree li::before,
+    .tree li::after,
+    .tree ul::before { display: none !important; }
+
+    .couple { gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .card { width: 220px; box-shadow: none; }
+    .avatar { width: 48px; height: 48px; }
+    .avatar img { width: 48px; height: 48px; }
+
+    .del, .focus { width: 34px; height: 34px; line-height: 34px; }
+    .toolbar { top: 8px; left: 8px; }
+    .btn { border-radius: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    li.branch { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="toolbar">
+    <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">＋</button>
+    <button class="btn" id="zoomOut" type="button" aria-label="Zoom out">－</button>
+    <button class="btn" id="reset" type="button">Reset zobrazení</button>
+    <button class="btn" id="refresh" type="button">Obnovit strom</button>
+</div>
+
+  <div class="canvas" id="canvas">
+    <div class="tree" id="treeRoot">
+      <ul>
+        <li class="branch has-children" data-key="171">  <div class="node">    <div class="couple"><div class="card " data-id="171">  <div class="topbar"></div>  <div class="avatar" title="Otto Friedl">        <span class="initials">OF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/171.html">OTTO FRIEDL</a></div>    <div class="subtitle">(15.11.1900–10.8.1976)</div>  </div></div><div class="card spouse" data-id="172">  <div class="topbar"></div>  <div class="avatar" title="Marie Šenkýřová">        <span class="initials">MŠ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/172.html">MARIE ŠENKÝŘOVÁ</a></div>    <div class="subtitle">(2.7.1904–25.8.1982)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="177">  <div class="node">    <div class="couple"><div class="card " data-id="177">  <div class="topbar"></div>  <div class="avatar" title="Erich Friedl">        <span class="initials">EF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/177.html">ERICH FRIEDL</a></div>    <div class="subtitle">(1924–1942)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="173">  <div class="node">    <div class="couple"><div class="card " data-id="173">  <div class="topbar"></div>  <div class="avatar" title="Olina Friedlová">        <span class="initials">OF</span>  </div>  <div class="txt">    <div class="name">OLINA FRIEDLOVÁ</div>    <div class="subtitle">(1929–21.3.1992)</div>  </div></div><div class="card spouse" data-id="179">  <div class="topbar"></div>  <div class="avatar" title="Hubert Linhart">        <span class="initials">HL</span>  </div>  <div class="txt">    <div class="name">HUBERT LINHART</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="180">  <div class="node">    <div class="couple"><div class="card " data-id="180">  <div class="topbar"></div>  <div class="avatar" title="Jiří">        <span class="initials">JI</span>  </div>  <div class="txt">    <div class="name">JIŘÍ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="181">  <div class="node">    <div class="couple"><div class="card " data-id="181">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav">        <span class="initials">JA</span>  </div>  <div class="txt">    <div class="name">JAROSLAV</div>    <div class="subtitle">(28?.5.1956–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="174">  <div class="node">    <div class="couple"><div class="card " data-id="174">  <div class="topbar"></div>  <div class="avatar" title="Otto Friedl">        <span class="initials">OF</span>  </div>  <div class="txt">    <div class="name">OTTO FRIEDL</div>    <div class="subtitle">(1934–30.7.2011)</div>  </div></div><div class="card spouse" data-id="182">  <div class="topbar"></div>  <div class="avatar" title="Erika Deml">        <span class="initials">ED</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/182.html">ERIKA DEML</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="183">  <div class="node">    <div class="couple"><div class="card " data-id="183">  <div class="topbar"></div>  <div class="avatar" title="Eva Friedlová">        <span class="initials">EF</span>  </div>  <div class="txt">    <div class="name">EVA FRIEDLOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="184">  <div class="node">    <div class="couple"><div class="card " data-id="184">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Friedl">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name">JAROSLAV FRIEDL</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="178">  <div class="node">    <div class="couple"><div class="card " data-id="178">  <div class="topbar"></div>  <div class="avatar" title="Erich Friedl">        <span class="initials">EF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/178.html">ERICH FRIEDL</a></div>    <div class="subtitle">(1.10.1942–)</div>  </div></div><div class="card spouse" data-id="204">  <div class="topbar"></div>  <div class="avatar" title="Jana Svobodová">        <span class="initials">JS</span>  </div>  <div class="txt">    <div class="name">JANA SVOBODOVÁ</div>    <div class="subtitle">(2.11.1943–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="196">  <div class="node">    <div class="couple"><div class="card " data-id="196">  <div class="topbar"></div>  <div class="avatar" title="Jana Friedlová">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name">JANA FRIEDLOVÁ</div>    <div class="subtitle">(2.6.1965–)</div>  </div></div><div class="card spouse" data-id="197">  <div class="topbar"></div>  <div class="avatar" title="Zdeněk Řezáček">        <span class="initials">ZŘ</span>  </div>  <div class="txt">    <div class="name">ZDENĚK ŘEZÁČEK</div>    <div class="subtitle">(2.6.1960–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="168">  <div class="node">    <div class="couple"><div class="card " data-id="168">  <div class="topbar"></div>  <div class="avatar" title="Šárka Řezáčková">    <img src="../images/168.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">ŠŘ</span>  </div>  <div class="txt">    <div class="name">ŠÁRKA ŘEZÁČKOVÁ</div>    <div class="subtitle">(09.12.1985–)</div>  </div></div><div class="card spouse" data-id="0">  <div class="topbar"></div>  <div class="avatar" title="Martin Fišer">    <img src="../images/0.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">MF</span>  </div>  <div class="txt">    <div class="name">MARTIN FIŠER</div>    <div class="subtitle">(20.3.1986–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="169">  <div class="node">    <div class="couple"><div class="card " data-id="169">  <div class="topbar"></div>  <div class="avatar" title="Laura Fišerová 17.1.2020">    <img src="../images/169.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">L1</span>  </div>  <div class="txt">    <div class="name">LAURA FIŠEROVÁ 17.1.2020</div>    <div class="subtitle">(17.01.2020–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="191">  <div class="node">    <div class="couple"><div class="card " data-id="191">  <div class="topbar"></div>  <div class="avatar" title="Mia Fišerova 2022">    <img src="../images/191.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">M2</span>  </div>  <div class="txt">    <div class="name">MIA FIŠEROVA 2022</div>    <div class="subtitle">(1.2.2022–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="195">  <div class="node">    <div class="couple"><div class="card " data-id="195">  <div class="topbar"></div>  <div class="avatar" title="Ameli Fišerova 2024">    <img src="../images/195.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">A2</span>  </div>  <div class="txt">    <div class="name">AMELI FIŠEROVA 2024</div>    <div class="subtitle">(12.8.2024–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch" data-key="203">  <div class="node">    <div class="couple"><div class="card " data-id="203">  <div class="topbar"></div>  <div class="avatar" title="Klára Řezáčková">        <span class="initials">KŘ</span>  </div>  <div class="txt">    <div class="name">KLÁRA ŘEZÁČKOVÁ</div>    <div class="subtitle">(13.2.1991–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="198">  <div class="node">    <div class="couple"><div class="card " data-id="198">  <div class="topbar"></div>  <div class="avatar" title="Roman Friedl">        <span class="initials">RF</span>  </div>  <div class="txt">    <div class="name">ROMAN FRIEDL</div>    <div class="subtitle">(9.2.1963–)</div>  </div></div><div class="card spouse" data-id="199">  <div class="topbar"></div>  <div class="avatar" title="Růžena Pelikánová">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name">RŮŽENA PELIKÁNOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="200">  <div class="node">    <div class="couple"><div class="card " data-id="200">  <div class="topbar"></div>  <div class="avatar" title="Romana Friedlova">        <span class="initials">RF</span>  </div>  <div class="txt">    <div class="name">ROMANA FRIEDLOVA</div>    <div class="subtitle">(12.1.1985–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="201">  <div class="node">    <div class="couple"><div class="card " data-id="201">  <div class="topbar"></div>  <div class="avatar" title="David Friedl">        <span class="initials">DF</span>  </div>  <div class="txt">    <div class="name">DAVID FRIEDL</div>    <div class="subtitle">(12.7.1993–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="202">  <div class="node">    <div class="couple"><div class="card " data-id="202">  <div class="topbar"></div>  <div class="avatar" title="Dan Friedl">        <span class="initials">DF</span>  </div>  <div class="txt">    <div class="name">DAN FRIEDL</div>    <div class="subtitle">(6.9.1994–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch has-children" data-key="175">  <div class="node">    <div class="couple"><div class="card " data-id="175">  <div class="topbar"></div>  <div class="avatar" title="Silva Friedlová">        <span class="initials">SF</span>  </div>  <div class="txt">    <div class="name">SILVA FRIEDLOVÁ</div>    <div class="subtitle">(1936–)</div>  </div></div><div class="card spouse" data-id="185">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Bažil">        <span class="initials">JB</span>  </div>  <div class="txt">    <div class="name">JAROSLAV BAŽIL</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="186">  <div class="node">    <div class="couple"><div class="card " data-id="186">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Bažil">        <span class="initials">JB</span>  </div>  <div class="txt">    <div class="name">JAROSLAV BAŽIL</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="187">  <div class="node">    <div class="couple"><div class="card " data-id="187">  <div class="topbar"></div>  <div class="avatar" title="Pavel Bažil">        <span class="initials">PB</span>  </div>  <div class="txt">    <div class="name">PAVEL BAŽIL</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="176">  <div class="node">    <div class="couple"><div class="card " data-id="176">  <div class="topbar"></div>  <div class="avatar" title="Miroslav Friedl">        <span class="initials">MF</span>  </div>  <div class="txt">    <div class="name">MIROSLAV FRIEDL</div>    <div class="subtitle">(1937–12.5.2001)</div>  </div></div><div class="card spouse" data-id="188">  <div class="topbar"></div>  <div class="avatar" title="Marie Krejčí">        <span class="initials">MK</span>  </div>  <div class="txt">    <div class="name">MARIE KREJČÍ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="189">  <div class="node">    <div class="couple"><div class="card " data-id="189">  <div class="topbar"></div>  <div class="avatar" title="Miroslav Friedl">        <span class="initials">MF</span>  </div>  <div class="txt">    <div class="name">MIROSLAV FRIEDL</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="190">  <div class="node">    <div class="couple"><div class="card " data-id="190">  <div class="topbar"></div>  <div class="avatar" title="Irena Friedlova">        <span class="initials">IF</span>  </div>  <div class="txt">    <div class="name">IRENA FRIEDLOVA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('canvas');
+  const treeRoot = document.getElementById('treeRoot');
+
+  // ---- Pan + Zoom ----
+  let scale = 1;
+  let tx = 40;
+  let ty = 40;
+
+  const SCALE_MIN = 0.2;
+  const SCALE_MAX = 3;
+
+  let raf = 0;
+  function applyTransform() {
+    // translate3d triggers GPU compositing on most devices
+    canvas.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+  }
+  function scheduleTransform() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      applyTransform();
+      updateUrlState();
+    });
+  }
+  function clampScale(s) {
+    return Math.min(SCALE_MAX, Math.max(SCALE_MIN, s));
+  }
+  function resetView() {
+    scale = 1;
+    tx = 40;
+    ty = 40;
+    scheduleTransform();
+  }
+  applyTransform();
+
+  function setScaleAt(nextScale, cx, cy) {
+    const prev = scale;
+    const next = clampScale(nextScale);
+    scale = next;
+    // keep point (cx,cy) stable while scaling
+    tx = cx - (cx - tx) * (scale / prev);
+    ty = cy - (cy - ty) * (scale / prev);
+    scheduleTransform();
+  }
+
+  function zoomAt(factor, cx, cy) {
+    setScaleAt(scale * factor, cx, cy);
+  }
+
+  document.getElementById('zoomIn').addEventListener('click', () => zoomAt(1.2, stage.clientWidth/2, stage.clientHeight/2));
+  document.getElementById('zoomOut').addEventListener('click', () => zoomAt(1/1.2, stage.clientWidth/2, stage.clientHeight/2));
+  document.getElementById('reset').addEventListener('click', resetView);
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.12 : 1/1.12;
+    zoomAt(factor, cx, cy);
+  }, { passive: false });
+
+  // ---- Pointer handling (pan + pinch) ----
+  const pointers = new Map();
+  let panning = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+
+  function isInteractiveTarget(t) {
+    return t.closest('a, button, input, textarea, select');
+  }
+
+  function dist(a, b) {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    return Math.hypot(dx, dy);
+  }
+  function midpoint(a, b) {
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+
+  stage.addEventListener('pointerdown', (e) => {
+    // allow tapping links/buttons without panning
+    if (isInteractiveTarget(e.target)) return;
+
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stage.setPointerCapture(e.pointerId);
+
+    if (pointers.size === 1) {
+      panning = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      stage.classList.add('panning');
+    } else if (pointers.size === 2) {
+      // start pinch
+      panning = false;
+      stage.classList.add('panning');
+      const pts = Array.from(pointers.values());
+      pinchStartDist = dist(pts[0], pts[1]);
+      pinchStartScale = scale;
+    }
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const d = dist(pts[0], pts[1]);
+      if (pinchStartDist > 0) {
+        const m = midpoint(pts[0], pts[1]);
+        const next = pinchStartScale * (d / pinchStartDist);
+        // zoom around the midpoint of the two fingers
+        const rect = stage.getBoundingClientRect();
+        setScaleAt(next, m.x - rect.left, m.y - rect.top);
+      }
+      return;
+    }
+
+    if (!panning) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+
+    tx += dx;
+    ty += dy;
+    scheduleTransform();
+  });
+
+  function endPointer(e) {
+    if (pointers.has(e.pointerId)) pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      panning = false;
+      stage.classList.remove('panning');
+      pinchStartDist = 0;
+    } else if (pointers.size === 1) {
+      // after pinch end, allow panning with the remaining finger
+      const only = Array.from(pointers.values())[0];
+      panning = true;
+      lastX = only.x;
+      lastY = only.y;
+      pinchStartDist = 0;
+    }
+  }
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+
+  // ---- Tree init (delete buttons + avatar fallback) ----
+  function initTree() {
+    // avatar fallback
+    treeRoot.querySelectorAll('.avatar img').forEach(img => {
+      if (img.complete && img.naturalWidth > 0) {
+        img.parentElement.classList.add('has-img');
+        return;
+      }
+      img.addEventListener('load', () => img.parentElement.classList.add('has-img'), { once: true });
+      img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
+    });
+
+    // focus buttons
+    treeRoot.querySelectorAll('button.focus').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const li = btn.closest('li.branch');
+        if (!li) return;
+        applyFocusTo(li);
+      });
+    });
+
+    // delete buttons
+    treeRoot.querySelectorAll('button.del').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const li = btn.closest('li.branch');
+        if (!li) return;
+        const key = li.getAttribute('data-key') || '';
+        if (key) deletedKeys.add(key);
+        li.classList.add('removing');
+        window.setTimeout(() => { li.remove(); updateUrlState(); }, 190);
+      });
+    });
+  }
+
+
+
+  // ---- Focus (solo) feature ----
+  // Keep only: target branch + its descendants + its ancestors.
+  let focusKey = '';
+  const deletedKeys = new Set();
+
+  function allBranches() {
+    return Array.from(treeRoot.querySelectorAll('li.branch'));
+  }
+  function branchByKey(key) {
+    return treeRoot.querySelector(`li.branch[data-key="${CSS.escape(key)}"]`);
+  }
+  function parentBranch(li) {
+    return li?.parentElement?.closest('li.branch') || null;
+  }
+  function markFocusButtons() {
+    treeRoot.querySelectorAll('button.focus').forEach(b => b.classList.remove('active'));
+    if (!focusKey) return;
+    const li = branchByKey(focusKey);
+    if (!li) return;
+    const btn = li.querySelector(':scope > .node .focus');
+    if (btn) btn.classList.add('active');
+  }
+
+  function clearFocus() {
+    focusKey = '';
+    allBranches().forEach(li => li.classList.remove('hidden'));
+    markFocusButtons();
+    updateUrlState();
+  }
+
+  function applyFocusTo(li) {
+    if (!li) return;
+    const key = li.getAttribute('data-key') || '';
+    if (!key) return;
+
+    // toggle behavior
+    if (focusKey === key) {
+      clearFocus();
+      return;
+    }
+
+    focusKey = key;
+    const keep = new Set();
+
+    // descendants incl. itself
+    keep.add(li);
+    li.querySelectorAll('li.branch').forEach(x => keep.add(x));
+
+    // ancestors
+    let p = parentBranch(li);
+    while (p) {
+      keep.add(p);
+      p = parentBranch(p);
+    }
+
+    // hide everything not in keep
+    allBranches().forEach(x => {
+      if (keep.has(x)) x.classList.remove('hidden');
+      else x.classList.add('hidden');
+    });
+
+    markFocusButtons();
+  }
+
+
+
+
+  // keep a snapshot for refresh
+  const initialTreeHTML = treeRoot.innerHTML;
+
+  document.getElementById('refresh').addEventListener('click', () => {
+    treeRoot.innerHTML = initialTreeHTML;
+    initTree();
+    resetView();
+    // reapply state from URL after refresh
+    applyStateFromUrl();
+  });
+initTree();
+  applyStateFromUrl();
+})();
+</script>
+</body>
+</html>

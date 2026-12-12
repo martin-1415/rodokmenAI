@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rodokmen – podhorsky</title>
+<style>
+  :root {
+    --line: #cfcfcf;
+    --card-bg: #ffffff;
+    --shadow: 0 2px 8px rgba(0,0,0,.12);
+    --accent: #c62828;
+    --text: #333;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color: var(--text);
+    background-color: #f5f5f5;
+    overflow: hidden; /* stage handles gestures */
+  }
+
+  /* Pan/zoom stage */
+  .stage {
+    position: relative;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    background-image:
+      linear-gradient(to right, rgba(0,0,0,.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0,0,0,.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: grab;
+    touch-action: none;            /* smooth pointer events on mobile */
+    overscroll-behavior: none;     /* avoid rubber-banding */
+  }
+  .stage:active { cursor: grabbing; }
+
+  .canvas {
+    transform-origin: 0 0;
+    will-change: transform;
+    transform: translate3d(0,0,0);
+    padding: 30px 40px 60px;
+    width: max-content;
+    contain: layout paint;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+    z-index: 50;
+  }
+  .btn {
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-width: 44px;
+    min-height: 44px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    background: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn:hover { background: #f3f3f3; }
+
+  /* Tree layout */
+  .tree ul {
+    padding-top: 22px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+  }
+  .tree li {
+    list-style-type: none;
+    text-align: center;
+    position: relative;
+    padding: 22px 10px 0 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Connectors */
+  .tree li::before, .tree li::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 50%;
+    border-top: 2px solid var(--line);
+    width: 50%;
+    height: 22px;
+  }
+  .tree li::after {
+    right: auto;
+    left: 50%;
+    border-left: 2px solid var(--line);
+  }
+  .tree li:only-child::before, .tree li:only-child::after { display: none; }
+  .tree li:only-child { padding-top: 0; }
+  .tree li:first-child::before { border: 0; }
+  .tree li:last-child::after { border: 0; }
+
+  .tree ul::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    border-left: 2px solid var(--line);
+    width: 0;
+    height: 22px;
+  }
+
+  /* Large-tree performance: skip rendering offscreen subtrees */
+  li.branch {
+    transition: opacity 180ms ease, transform 180ms ease;
+    content-visibility: auto;
+    contain-intrinsic-size: 360px 240px;
+  }
+  li.branch.removing {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  .node { position: relative; display: inline-block; }
+
+  /* Delete button */
+  .del {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+    cursor: pointer;
+    font-weight: 800;
+    line-height: 30px;
+    padding: 0;
+    user-select: none;
+  }
+  .del:hover { background: #ffecec; }
+
+  .nodeBtns{
+    position:absolute;
+    top:-10px;
+    right:-10px;
+    display:flex;
+    gap:6px;
+    z-index:11;
+  }
+
+  /* Focus (solo) button */
+  .focus {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+    cursor: pointer;
+    font-weight: 900;
+    line-height: 30px;
+    padding: 0;
+    user-select: none;
+  }
+  .focus:hover { background: #eef6ff; }
+  .focus.active { outline: 2px solid rgba(25,118,210,.45); }
+
+  /* Hide branches when focusing */
+  li.branch.hidden { display: none !important; }
+
+
+  /* Couple */
+  .couple {
+    display: inline-flex;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  /* Card */
+  .card {
+    width: 260px;
+    background: var(--card-bg);
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+    position: relative;
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+    padding: 12px 14px 12px 10px;
+    contain: layout paint style;
+  }
+  .card .topbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5px;
+    background: var(--accent);
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+  }
+  .card.spouse .topbar { background: #455a64; }
+
+  .avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #ddd;
+    display: grid;
+    place-items: center;
+    margin-left: 6px;
+    position: relative;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar .initials {
+    position: absolute;
+    font-weight: 700;
+    color: #444;
+    letter-spacing: .5px;
+  }
+  .avatar.has-img .initials { display: none; }
+
+  .txt { text-align: left; }
+  .name {
+    font-size: 12px;
+    letter-spacing: .7px;
+    color: #666;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name a { color: inherit; text-decoration: none; }
+  .name a:hover { text-decoration: underline; }
+  .subtitle {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.25;
+    min-height: 18px;
+  }
+
+  .tree > ul > li { padding-top: 0; }
+  .tree > ul::before { display: none; }
+
+  /* Prevent text selection while panning */
+  .panning * { user-select: none !important; }
+
+  /* Mobile-friendly: reduce paint + fit better */
+  @media (max-width: 768px) {
+    :root { --shadow: none; }
+    body { background-color: #fafafa; }
+    .stage { background-image: none; }
+    .canvas { padding: 18px 14px 44px; }
+
+    /* Hide connector lines on small screens (big paint win) */
+    .tree li::before,
+    .tree li::after,
+    .tree ul::before { display: none !important; }
+
+    .couple { gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .card { width: 220px; box-shadow: none; }
+    .avatar { width: 48px; height: 48px; }
+    .avatar img { width: 48px; height: 48px; }
+
+    .del, .focus { width: 34px; height: 34px; line-height: 34px; }
+    .toolbar { top: 8px; left: 8px; }
+    .btn { border-radius: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    li.branch { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="toolbar">
+    <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">＋</button>
+    <button class="btn" id="zoomOut" type="button" aria-label="Zoom out">－</button>
+    <button class="btn" id="reset" type="button">Reset zobrazení</button>
+    <button class="btn" id="refresh" type="button">Obnovit strom</button>
+</div>
+
+  <div class="canvas" id="canvas">
+    <div class="tree" id="treeRoot">
+      <ul>
+        <li class="branch has-children" data-key="143">  <div class="node">    <div class="couple"><div class="card " data-id="143">  <div class="topbar"></div>  <div class="avatar" title="Thomas Bárta">        <span class="initials">TB</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/143.html">THOMAS BÁRTA</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="144">  <div class="topbar"></div>  <div class="avatar" title="Anna">        <span class="initials">AN</span>  </div>  <div class="txt">    <div class="name">ANNA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="16">  <div class="node">    <div class="couple"><div class="card " data-id="16">  <div class="topbar"></div>  <div class="avatar" title="Maria Anna Bártová">        <span class="initials">MB</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/16.html">MARIA ANNA BÁRTOVÁ</a></div>    <div class="subtitle">(7.6.1777–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="152">  <div class="node">    <div class="couple"><div class="card " data-id="152">  <div class="topbar"></div>  <div class="avatar" title="Anna Bártová">        <span class="initials">AB</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/152.html">ANNA BÁRTOVÁ</a></div>    <div class="subtitle">(18.4.1781–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="142">  <div class="node">    <div class="couple"><div class="card " data-id="142">  <div class="topbar"></div>  <div class="avatar" title="Maria Anna Bártová">        <span class="initials">MB</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/142.html">MARIA ANNA BÁRTOVÁ</a></div>    <div class="subtitle">(6.7.1783–6.11.1850)</div>  </div></div><div class="card spouse" data-id="1">  <div class="topbar"></div>  <div class="avatar" title="Martin Podhorský">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/1.html">MARTIN PODHORSKÝ</a></div>    <div class="subtitle">(1781–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="3">  <div class="node">    <div class="couple"><div class="card " data-id="3">  <div class="topbar"></div>  <div class="avatar" title="Josef Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/3.html">JOSEF PODHORSKÝ</a></div>    <div class="subtitle">(9.3.1808–20.6.1867)</div>  </div></div><div class="card spouse" data-id="4">  <div class="topbar"></div>  <div class="avatar" title="Rosálie Pravdová">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/4.html">ROSÁLIE PRAVDOVÁ</a></div>    <div class="subtitle">(1817–19.12.1887)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="2">  <div class="node">    <div class="couple"><div class="card " data-id="2">  <div class="topbar"></div>  <div class="avatar" title="Prokop Podhorský">        <span class="initials">PP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/2.html">PROKOP PODHORSKÝ</a></div>    <div class="subtitle">(1840–23.5.1846)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="5">  <div class="node">    <div class="couple"><div class="card " data-id="5">  <div class="topbar"></div>  <div class="avatar" title="František Podhorský">        <span class="initials">FP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/5.html">FRANTIŠEK PODHORSKÝ</a></div>    <div class="subtitle">(19.11.1843–)</div>  </div></div><div class="card spouse" data-id="6">  <div class="topbar"></div>  <div class="avatar" title="Anna Staňková">        <span class="initials">AS</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/6.html">ANNA STAŇKOVÁ</a></div>    <div class="subtitle">(6.2.1850–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="147">  <div class="node">    <div class="couple"><div class="card " data-id="147">  <div class="topbar"></div>  <div class="avatar" title="Josef Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/147.html">JOSEF PODHORSKÝ</a></div>    <div class="subtitle">(11.4.1878–22.6.1878)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="148">  <div class="node">    <div class="couple"><div class="card " data-id="148">  <div class="topbar"></div>  <div class="avatar" title="Josef Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/148.html">JOSEF PODHORSKÝ</a></div>    <div class="subtitle">(7.9.1879–23.3.1880)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="146">  <div class="node">    <div class="couple"><div class="card " data-id="146">  <div class="topbar"></div>  <div class="avatar" title="Františka Podhorská">        <span class="initials">FP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/146.html">FRANTIŠKA PODHORSKÁ</a></div>    <div class="subtitle">(22.5.1881–17.5.1888)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="149">  <div class="node">    <div class="couple"><div class="card " data-id="149">  <div class="topbar"></div>  <div class="avatar" title="Karel Podhorský">        <span class="initials">KP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/149.html">KAREL PODHORSKÝ</a></div>    <div class="subtitle">(26.11.1886–31.1.1893)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="150">  <div class="node">    <div class="couple"><div class="card " data-id="150">  <div class="topbar"></div>  <div class="avatar" title="Karel Podhorský">        <span class="initials">KP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/150.html">KAREL PODHORSKÝ</a></div>    <div class="subtitle">(2.8.1893–2.2.1894)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="140">  <div class="node">    <div class="couple"><div class="card " data-id="140">  <div class="topbar"></div>  <div class="avatar" title="Josef Karel Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/140.html">JOSEF KAREL PODHORSKÝ</a></div>    <div class="subtitle">(29.2.1896–23.2.1897)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="7">  <div class="node">    <div class="couple"><div class="card " data-id="7">  <div class="topbar"></div>  <div class="avatar" title="František Podhorský">        <span class="initials">FP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/7.html">FRANTIŠEK PODHORSKÝ</a></div>    <div class="subtitle">(11.8.1870–1950)</div>  </div></div><div class="card spouse" data-id="8">  <div class="topbar"></div>  <div class="avatar" title="Barbora Vacková">        <span class="initials">BV</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/8.html">BARBORA VACKOVÁ</a></div>    <div class="subtitle">(1883–4.1943)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="48">  <div class="node">    <div class="couple"><div class="card " data-id="48">  <div class="topbar"></div>  <div class="avatar" title="Karel Podhorský">        <span class="initials">KP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/48.html">KAREL PODHORSKÝ</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="49">  <div class="topbar"></div>  <div class="avatar" title="Růžena">        <span class="initials">RŮ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/49.html">RŮŽENA</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="50">  <div class="node">    <div class="couple"><div class="card " data-id="50">  <div class="topbar"></div>  <div class="avatar" title="Karel Podhorský">        <span class="initials">KP</span>  </div>  <div class="txt">    <div class="name">KAREL PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="51">  <div class="node">    <div class="couple"><div class="card " data-id="51">  <div class="topbar"></div>  <div class="avatar" title="Jiří Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name">JIŘÍ PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="52">  <div class="node">    <div class="couple"><div class="card " data-id="52">  <div class="topbar"></div>  <div class="avatar" title="Anna Podhorská">        <span class="initials">AP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/52.html">ANNA PODHORSKÁ</a></div>    <div class="subtitle">(1906–1950)</div>  </div></div><div class="card spouse" data-id="53">  <div class="topbar"></div>  <div class="avatar" title="Josef Maleček">        <span class="initials">JM</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/53.html">JOSEF MALEČEK</a></div>    <div class="subtitle">(1905–1982)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="54">  <div class="node">    <div class="couple"><div class="card " data-id="54">  <div class="topbar"></div>  <div class="avatar" title="Anna Malečková">        <span class="initials">AM</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/54.html">ANNA MALEČKOVÁ</a></div>    <div class="subtitle">(27.5.1936–)</div>  </div></div><div class="card spouse" data-id="55">  <div class="topbar"></div>  <div class="avatar" title="Jan Strnad">        <span class="initials">JS</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/55.html">JAN STRNAD</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="56">  <div class="node">    <div class="couple"><div class="card " data-id="56">  <div class="topbar"></div>  <div class="avatar" title="Olda Zuzák">        <span class="initials">OZ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/56.html">OLDA ZUZÁK</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="57">  <div class="node">    <div class="couple"><div class="card " data-id="57">  <div class="topbar"></div>  <div class="avatar" title="Mojmír Strnad">        <span class="initials">MS</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/57.html">MOJMÍR STRNAD</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="58">  <div class="node">    <div class="couple"><div class="card " data-id="58">  <div class="topbar"></div>  <div class="avatar" title="Josef Maleček">        <span class="initials">JM</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/58.html">JOSEF MALEČEK</a></div>    <div class="subtitle">(1941–4.5.2026)</div>  </div></div><div class="card spouse" data-id="59">  <div class="topbar"></div>  <div class="avatar" title="Hana Knittichová">        <span class="initials">HK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/59.html">HANA KNITTICHOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="60">  <div class="node">    <div class="couple"><div class="card " data-id="60">  <div class="topbar"></div>  <div class="avatar" title="Josef Maleček">        <span class="initials">JM</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/60.html">JOSEF MALEČEK</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="61">  <div class="topbar"></div>  <div class="avatar" title="Hana Rompalová">        <span class="initials">HR</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/61.html">HANA ROMPALOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="62">  <div class="node">    <div class="couple"><div class="card " data-id="62">  <div class="topbar"></div>  <div class="avatar" title="Josef Maleček">        <span class="initials">JM</span>  </div>  <div class="txt">    <div class="name">JOSEF MALEČEK</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="63">  <div class="node">    <div class="couple"><div class="card " data-id="63">  <div class="topbar"></div>  <div class="avatar" title="Amálie Malečková">        <span class="initials">AM</span>  </div>  <div class="txt">    <div class="name">AMÁLIE MALEČKOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="64">  <div class="node">    <div class="couple"><div class="card " data-id="64">  <div class="topbar"></div>  <div class="avatar" title="Matyáš Maleček">        <span class="initials">MM</span>  </div>  <div class="txt">    <div class="name">MATYÁŠ MALEČEK</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="65">  <div class="node">    <div class="couple"><div class="card " data-id="65">  <div class="topbar"></div>  <div class="avatar" title="Martin Maleček">        <span class="initials">MM</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/65.html">MARTIN MALEČEK</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="66">  <div class="topbar"></div>  <div class="avatar" title="Vendula">        <span class="initials">VE</span>  </div>  <div class="txt">    <div class="name">VENDULA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="67">  <div class="node">    <div class="couple"><div class="card " data-id="67">  <div class="topbar"></div>  <div class="avatar" title="Lukáš Maleček">        <span class="initials">LM</span>  </div>  <div class="txt">    <div class="name">LUKÁŠ MALEČEK</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="68">  <div class="node">    <div class="couple"><div class="card " data-id="68">  <div class="topbar"></div>  <div class="avatar" title="Adam Maleček">        <span class="initials">AM</span>  </div>  <div class="txt">    <div class="name">ADAM MALEČEK</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li></ul></li><li class="branch has-children" data-key="25">  <div class="node">    <div class="couple"><div class="card " data-id="25">  <div class="topbar"></div>  <div class="avatar" title="František Podhorský">        <span class="initials">FP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/25.html">FRANTIŠEK PODHORSKÝ</a></div>    <div class="subtitle">(10.6.1910–9.3.1977)</div>  </div></div><div class="card spouse" data-id="26">  <div class="topbar"></div>  <div class="avatar" title="Anežka Zochová">        <span class="initials">AZ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/26.html">ANEŽKA ZOCHOVÁ</a></div>    <div class="subtitle">(3.10.1911–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="27">  <div class="node">    <div class="couple"><div class="card " data-id="27">  <div class="topbar"></div>  <div class="avatar" title="Jana Podhorská">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/27.html">JANA PODHORSKÁ</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="28">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Vladař">        <span class="initials">JV</span>  </div>  <div class="txt">    <div class="name">JAROSLAV VLADAŘ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="29">  <div class="node">    <div class="couple"><div class="card " data-id="29">  <div class="topbar"></div>  <div class="avatar" title="Jana Vladařová">        <span class="initials">JV</span>  </div>  <div class="txt">    <div class="name">JANA VLADAŘOVÁ</div>    <div class="subtitle">(1.1.1966–)</div>  </div></div><div class="card spouse" data-id="30">  <div class="topbar"></div>  <div class="avatar" title="Ivo Král">        <span class="initials">IK</span>  </div>  <div class="txt">    <div class="name">IVO KRÁL</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="31">  <div class="node">    <div class="couple"><div class="card " data-id="31">  <div class="topbar"></div>  <div class="avatar" title="Simona Králová">        <span class="initials">SK</span>  </div>  <div class="txt">    <div class="name">SIMONA KRÁLOVÁ</div>    <div class="subtitle">(22.4.1989–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="32">  <div class="node">    <div class="couple"><div class="card " data-id="32">  <div class="topbar"></div>  <div class="avatar" title="Monika Králová">        <span class="initials">MK</span>  </div>  <div class="txt">    <div class="name">MONIKA KRÁLOVÁ</div>    <div class="subtitle">(22.10.1989–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="33">  <div class="node">    <div class="couple"><div class="card " data-id="33">  <div class="topbar"></div>  <div class="avatar" title="Iva Vladařová">        <span class="initials">IV</span>  </div>  <div class="txt">    <div class="name">IVA VLADAŘOVÁ</div>    <div class="subtitle">(20.8.1967–)</div>  </div></div><div class="card spouse" data-id="34">  <div class="topbar"></div>  <div class="avatar" title="Ivan Šulc">        <span class="initials">IŠ</span>  </div>  <div class="txt">    <div class="name">IVAN ŠULC</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="35">  <div class="node">    <div class="couple"><div class="card " data-id="35">  <div class="topbar"></div>  <div class="avatar" title="David Šulc">        <span class="initials">DŠ</span>  </div>  <div class="txt">    <div class="name">DAVID ŠULC</div>    <div class="subtitle">(27.3.1992–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="36">  <div class="node">    <div class="couple"><div class="card " data-id="36">  <div class="topbar"></div>  <div class="avatar" title="Silvie Šulcová">        <span class="initials">SŠ</span>  </div>  <div class="txt">    <div class="name">SILVIE ŠULCOVÁ</div>    <div class="subtitle">(2.5.1998–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch has-children" data-key="37">  <div class="node">    <div class="couple"><div class="card " data-id="37">  <div class="topbar"></div>  <div class="avatar" title="Jaroslava Podhorská">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name">JAROSLAVA PODHORSKÁ</div>    <div class="subtitle">(12.1.1948–)</div>  </div></div><div class="card spouse" data-id="38">  <div class="topbar"></div>  <div class="avatar" title="Roman Petroušek">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/38.html">ROMAN PETROUŠEK</a></div>    <div class="subtitle">(1.5.1946–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="39">  <div class="node">    <div class="couple"><div class="card " data-id="39">  <div class="topbar"></div>  <div class="avatar" title="Hana Petroušková">        <span class="initials">HP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/39.html">HANA PETROUŠKOVÁ</a></div>    <div class="subtitle">(14.12.1972–)</div>  </div></div><div class="card spouse" data-id="40">  <div class="topbar"></div>  <div class="avatar" title="Petr Jizba">        <span class="initials">PJ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/40.html">PETR JIZBA</a></div>    <div class="subtitle">(14.2.1967–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="41">  <div class="node">    <div class="couple"><div class="card " data-id="41">  <div class="topbar"></div>  <div class="avatar" title="Anežka Jizbová">        <span class="initials">AJ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/41.html">ANEŽKA JIZBOVÁ</a></div>    <div class="subtitle">(23.9.2002–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="136">  <div class="node">    <div class="couple"><div class="card " data-id="136">  <div class="topbar"></div>  <div class="avatar" title="Klára Jizbová">        <span class="initials">KJ</span>  </div>  <div class="txt">    <div class="name">KLÁRA JIZBOVÁ</div>    <div class="subtitle">(16.11.2007–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="137">  <div class="node">    <div class="couple"><div class="card " data-id="137">  <div class="topbar"></div>  <div class="avatar" title="Jan Jizba">        <span class="initials">JJ</span>  </div>  <div class="txt">    <div class="name">JAN JIZBA</div>    <div class="subtitle">(27.4.2009–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="42">  <div class="node">    <div class="couple"><div class="card " data-id="42">  <div class="topbar"></div>  <div class="avatar" title="Roman Petroušek">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/42.html">ROMAN PETROUŠEK</a></div>    <div class="subtitle">(12.1.1971–)</div>  </div></div><div class="card spouse" data-id="138">  <div class="topbar"></div>  <div class="avatar" title="Lenka Švecová">        <span class="initials">LŠ</span>  </div>  <div class="txt">    <div class="name">LENKA ŠVECOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="43">  <div class="node">    <div class="couple"><div class="card " data-id="43">  <div class="topbar"></div>  <div class="avatar" title="Silvie Petroušková">        <span class="initials">SP</span>  </div>  <div class="txt">    <div class="name">SILVIE PETROUŠKOVÁ</div>    <div class="subtitle">(2.5.1992–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="44">  <div class="node">    <div class="couple"><div class="card " data-id="44">  <div class="topbar"></div>  <div class="avatar" title="Natálie Petroušková">        <span class="initials">NP</span>  </div>  <div class="txt">    <div class="name">NATÁLIE PETROUŠKOVÁ</div>    <div class="subtitle">(22.2.1998–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="45">  <div class="node">    <div class="couple"><div class="card " data-id="45">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Petroušek">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/45.html">JAROSLAV PETROUŠEK</a></div>    <div class="subtitle">(14.12.1972–)</div>  </div></div><div class="card spouse" data-id="46">  <div class="topbar"></div>  <div class="avatar" title="Martina Smolová">        <span class="initials">MS</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/46.html">MARTINA SMOLOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="47">  <div class="node">    <div class="couple"><div class="card " data-id="47">  <div class="topbar"></div>  <div class="avatar" title="Filip Petroušek">        <span class="initials">FP</span>  </div>  <div class="txt">    <div class="name">FILIP PETROUŠEK</div>    <div class="subtitle">(29.8.1997–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="139">  <div class="node">    <div class="couple"><div class="card " data-id="139">  <div class="topbar"></div>  <div class="avatar" title="Adam Petroušek">        <span class="initials">AP</span>  </div>  <div class="txt">    <div class="name">ADAM PETROUŠEK</div>    <div class="subtitle">(16.12.2003–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li></ul></li><li class="branch has-children" data-key="69">  <div class="node">    <div class="couple"><div class="card " data-id="69">  <div class="topbar"></div>  <div class="avatar" title="Josef Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/69.html">JOSEF PODHORSKÝ</a></div>    <div class="subtitle">(+1.1966)</div>  </div></div><div class="card spouse" data-id="70">  <div class="topbar"></div>  <div class="avatar" title="Marie Malcová">        <span class="initials">MM</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/70.html">MARIE MALCOVÁ</a></div>    <div class="subtitle">(1908–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="71">  <div class="node">    <div class="couple"><div class="card " data-id="71">  <div class="topbar"></div>  <div class="avatar" title="Josef Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/71.html">JOSEF PODHORSKÝ</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="72">  <div class="topbar"></div>  <div class="avatar" title="Marie Prosová">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/72.html">MARIE PROSOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="73">  <div class="node">    <div class="couple"><div class="card " data-id="73">  <div class="topbar"></div>  <div class="avatar" title="Ladislav Podhorský">        <span class="initials">LP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/73.html">LADISLAV PODHORSKÝ</a></div>    <div class="subtitle">(1944–1965)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="74">  <div class="node">    <div class="couple"><div class="card " data-id="74">  <div class="topbar"></div>  <div class="avatar" title="Marie Podhorská">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/74.html">MARIE PODHORSKÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="75">  <div class="node">    <div class="couple"><div class="card " data-id="75">  <div class="topbar"></div>  <div class="avatar" title="Jaroslava Podhorská">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/75.html">JAROSLAVA PODHORSKÁ</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="76">  <div class="topbar"></div>  <div class="avatar" title="Emil Brabec">        <span class="initials">EB</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/76.html">EMIL BRABEC</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="77">  <div class="node">    <div class="couple"><div class="card " data-id="77">  <div class="topbar"></div>  <div class="avatar" title="Dana Brabcová">        <span class="initials">DB</span>  </div>  <div class="txt">    <div class="name">DANA BRABCOVÁ</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="78">  <div class="topbar"></div>  <div class="avatar" title="Mošovský">        <span class="initials">MO</span>  </div>  <div class="txt">    <div class="name">MOŠOVSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="79">  <div class="node">    <div class="couple"><div class="card " data-id="79">  <div class="topbar"></div>  <div class="avatar" title="Lucie Mošovská">        <span class="initials">LM</span>  </div>  <div class="txt">    <div class="name">LUCIE MOŠOVSKÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="80">  <div class="node">    <div class="couple"><div class="card " data-id="80">  <div class="topbar"></div>  <div class="avatar" title="Vladimír Brabec">        <span class="initials">VB</span>  </div>  <div class="txt">    <div class="name">VLADIMÍR BRABEC</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="81">  <div class="topbar"></div>  <div class="avatar" title="Dana">        <span class="initials">DA</span>  </div>  <div class="txt">    <div class="name">DANA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="82">  <div class="node">    <div class="couple"><div class="card " data-id="82">  <div class="topbar"></div>  <div class="avatar" title="Markéta Brabcová">        <span class="initials">MB</span>  </div>  <div class="txt">    <div class="name">MARKÉTA BRABCOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li></ul></li><li class="branch has-children" data-key="9">  <div class="node">    <div class="couple"><div class="card " data-id="9">  <div class="topbar"></div>  <div class="avatar" title="Rosálie Podhorská">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/9.html">ROSÁLIE PODHORSKÁ</a></div>    <div class="subtitle">(1898–1978)</div>  </div></div><div class="card spouse" data-id="10">  <div class="topbar"></div>  <div class="avatar" title="Jan Kalous">        <span class="initials">JK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/10.html">JAN KALOUS</a></div>    <div class="subtitle">(4.1.1892–1970)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="23">  <div class="node">    <div class="couple"><div class="card " data-id="23">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Kalous">        <span class="initials">JK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/23.html">JAROSLAV KALOUS</a></div>    <div class="subtitle">(2.2.1928–29.12.2001)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="11">  <div class="node">    <div class="couple"><div class="card " data-id="11">  <div class="topbar"></div>  <div class="avatar" title="Růžena Kalousová">        <span class="initials">RK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/11.html">RŮŽENA KALOUSOVÁ</a></div>    <div class="subtitle">(24.5.1929–21.10.2013)</div>  </div></div><div class="card spouse" data-id="12">  <div class="topbar"></div>  <div class="avatar" title="Jan Fischer">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/12.htm">JAN FISCHER</a></div>    <div class="subtitle">(26.11.1931–10.12.1992)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="13">  <div class="node">    <div class="couple"><div class="card " data-id="13">  <div class="topbar"></div>  <div class="avatar" title="Jiří Fischer">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name">JIŘÍ FISCHER</div>    <div class="subtitle">(23.9.1958–)</div>  </div></div><div class="card spouse" data-id="14">  <div class="topbar"></div>  <div class="avatar" title="Jana Nedvědová">        <span class="initials">JN</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/14.html">JANA NEDVĚDOVÁ</a></div>    <div class="subtitle">(29.12.1964–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="15">  <div class="node">    <div class="couple"><div class="card " data-id="15">  <div class="topbar"></div>  <div class="avatar" title="Jiří Fišer">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name">JIŘÍ FIŠER</div>    <div class="subtitle">(23.11.1984–)</div>  </div></div><div class="card spouse" data-id="167">  <div class="topbar"></div>  <div class="avatar" title="Lenka Karlinová">        <span class="initials">LK</span>  </div>  <div class="txt">    <div class="name">LENKA KARLINOVÁ</div>    <div class="subtitle">(28.3.1989–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="192">  <div class="node">    <div class="couple"><div class="card " data-id="192">  <div class="topbar"></div>  <div class="avatar" title="Rozalie Fišer">        <span class="initials">RF</span>  </div>  <div class="txt">    <div class="name">ROZALIE FIŠER</div>    <div class="subtitle">(19.1.2022–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="0">  <div class="node">    <div class="couple"><div class="card " data-id="0">  <div class="topbar"></div>  <div class="avatar" title="Martin Fišer">    <img src="../images/0.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">MF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/0.html">MARTIN FIŠER</a></div>    <div class="subtitle">(20.3.1986–)</div>  </div></div><div class="card spouse" data-id="168">  <div class="topbar"></div>  <div class="avatar" title="Šárka Řezáčková">    <img src="../images/168.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">ŠŘ</span>  </div>  <div class="txt">    <div class="name">ŠÁRKA ŘEZÁČKOVÁ</div>    <div class="subtitle">(09.12.1985–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="169">  <div class="node">    <div class="couple"><div class="card " data-id="169">  <div class="topbar"></div>  <div class="avatar" title="Laura Fiserova">    <img src="../images/169.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">LF</span>  </div>  <div class="txt">    <div class="name">LAURA FISEROVA</div>    <div class="subtitle">(17.01.2020–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="191">  <div class="node">    <div class="couple"><div class="card " data-id="191">  <div class="topbar"></div>  <div class="avatar" title="Mia Fiserova">    <img src="../images/191.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">MF</span>  </div>  <div class="txt">    <div class="name">MIA FISEROVA</div>    <div class="subtitle">(1.2.2022–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="195">  <div class="node">    <div class="couple"><div class="card " data-id="195">  <div class="topbar"></div>  <div class="avatar" title="Ameli Fišerova">    <img src="../images/195.png" alt="" loading="lazy" decoding="async" width="56" height="56" />    <span class="initials">AF</span>  </div>  <div class="txt">    <div class="name">AMELI FIŠEROVA</div>    <div class="subtitle">(12.8.2024–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch has-children" data-key="17">  <div class="node">    <div class="couple"><div class="card " data-id="17">  <div class="topbar"></div>  <div class="avatar" title="Vladimír Fischer">        <span class="initials">VF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/17.html">VLADIMÍR FISCHER</a></div>    <div class="subtitle">(24.6.1961–)</div>  </div></div><div class="card spouse" data-id="18">  <div class="topbar"></div>  <div class="avatar" title="Helena Lakotová">        <span class="initials">HL</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/18.html">HELENA LAKOTOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="19">  <div class="node">    <div class="couple"><div class="card " data-id="19">  <div class="topbar"></div>  <div class="avatar" title="Lucie Sedláková">        <span class="initials">LS</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/19.html">LUCIE SEDLÁKOVÁ</a></div>    <div class="subtitle">(22.3.1980–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="20">  <div class="node">    <div class="couple"><div class="card " data-id="20">  <div class="topbar"></div>  <div class="avatar" title="Nadia Murray">        <span class="initials">NM</span>  </div>  <div class="txt">    <div class="name">NADIA MURRAY</div>    <div class="subtitle">(05.18.1999–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="21">  <div class="node">    <div class="couple"><div class="card " data-id="21">  <div class="topbar"></div>  <div class="avatar" title="Lilah Murray">        <span class="initials">LM</span>  </div>  <div class="txt">    <div class="name">LILAH MURRAY</div>    <div class="subtitle">(05.18.1999–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="22">  <div class="node">    <div class="couple"><div class="card " data-id="22">  <div class="topbar"></div>  <div class="avatar" title="Philip Fischer">        <span class="initials">PF</span>  </div>  <div class="txt">    <div class="name">PHILIP FISCHER</div>    <div class="subtitle">(24.10.1991–)</div>  </div></div><div class="card spouse" data-id="170">  <div class="topbar"></div>  <div class="avatar" title="Jessica Fischer">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name">JESSICA FISCHER</div>    <div class="subtitle">(26.06.1985–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="193">  <div class="node">    <div class="couple"><div class="card " data-id="193">  <div class="topbar"></div>  <div class="avatar" title="Emerson">        <span class="initials">EM</span>  </div>  <div class="txt">    <div class="name">EMERSON</div>    <div class="subtitle">(9.8.2020–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="194">  <div class="node">    <div class="couple"><div class="card " data-id="194">  <div class="topbar"></div>  <div class="avatar" title="Miroslav">        <span class="initials">MI</span>  </div>  <div class="txt">    <div class="name">MIROSLAV</div>    <div class="subtitle">(9.7.2022–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li></ul></li><li class="branch" data-key="24">  <div class="node">    <div class="couple"><div class="card " data-id="24">  <div class="topbar"></div>  <div class="avatar" title="Marie Kalousová">        <span class="initials">MK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/24.html">MARIE KALOUSOVÁ</a></div>    <div class="subtitle">(24.5.1929–23.10.1998)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="83">  <div class="node">    <div class="couple"><div class="card " data-id="83">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/83.html">JAROSLAV PODHORSKÝ</a></div>    <div class="subtitle">(10.3.1915–6.2.1986)</div>  </div></div><div class="card spouse" data-id="84">  <div class="topbar"></div>  <div class="avatar" title="Emílie Fialová">        <span class="initials">EF</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/84.html">EMÍLIE FIALOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="85">  <div class="node">    <div class="couple"><div class="card " data-id="85">  <div class="topbar"></div>  <div class="avatar" title="Jaroslava Podhorská">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/85.html">JAROSLAVA PODHORSKÁ</a></div>    <div class="subtitle">(4.6.1947–)</div>  </div></div><div class="card spouse" data-id="86">  <div class="topbar"></div>  <div class="avatar" title="Karel Krym">        <span class="initials">KK</span>  </div>  <div class="txt">    <div class="name">KAREL KRYM</div>    <div class="subtitle">(4.12.1946–24.1.1997)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="87">  <div class="node">    <div class="couple"><div class="card " data-id="87">  <div class="topbar"></div>  <div class="avatar" title="Petr Krym">        <span class="initials">PK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/87.html">PETR KRYM</a></div>    <div class="subtitle">(14.6.1977–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch has-children" data-key="88">  <div class="node">    <div class="couple"><div class="card " data-id="88">  <div class="topbar"></div>  <div class="avatar" title="Pavel Krym">        <span class="initials">PK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/88.html">PAVEL KRYM</a></div>    <div class="subtitle">(10.4.1982–)</div>  </div></div><div class="card spouse" data-id="161">  <div class="topbar"></div>  <div class="avatar" title="Jindra Kubešová">        <span class="initials">JK</span>  </div>  <div class="txt">    <div class="name">JINDRA KUBEŠOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="162">  <div class="node">    <div class="couple"><div class="card " data-id="162">  <div class="topbar"></div>  <div class="avatar" title="Ondřej Krym">        <span class="initials">OK</span>  </div>  <div class="txt">    <div class="name">ONDŘEJ KRYM</div>    <div class="subtitle">(30.11.2014–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li></ul></li><li class="branch has-children" data-key="89">  <div class="node">    <div class="couple"><div class="card " data-id="89">  <div class="topbar"></div>  <div class="avatar" title="Jindřich Podhorský">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/89.html">JINDŘICH PODHORSKÝ</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="90">  <div class="topbar"></div>  <div class="avatar" title="Marie Jungvirtová">        <span class="initials">MJ</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/90.html">MARIE JUNGVIRTOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="91">  <div class="node">    <div class="couple"><div class="card " data-id="91">  <div class="topbar"></div>  <div class="avatar" title="Jindra Podhorská">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/91.html">JINDRA PODHORSKÁ</a></div>    <div class="subtitle">(1943–1992)</div>  </div></div><div class="card spouse" data-id="92">  <div class="topbar"></div>  <div class="avatar" title="Jindřich Fouček">        <span class="initials">JF</span>  </div>  <div class="txt">    <div class="name">JINDŘICH FOUČEK</div>    <div class="subtitle">(1938–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="93">  <div class="node">    <div class="couple"><div class="card " data-id="93">  <div class="topbar"></div>  <div class="avatar" title="Ivana Foučková">        <span class="initials">IF</span>  </div>  <div class="txt">    <div class="name">IVANA FOUČKOVÁ</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="94">  <div class="topbar"></div>  <div class="avatar" title="Zdeněk Kučera">        <span class="initials">ZK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/94.html">ZDENĚK KUČERA</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="95">  <div class="node">    <div class="couple"><div class="card " data-id="95">  <div class="topbar"></div>  <div class="avatar" title="Daniel Kučera">        <span class="initials">DK</span>  </div>  <div class="txt">    <div class="name">DANIEL KUČERA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="96">  <div class="node">    <div class="couple"><div class="card " data-id="96">  <div class="topbar"></div>  <div class="avatar" title="Tereza Kučerová">        <span class="initials">TK</span>  </div>  <div class="txt">    <div class="name">TEREZA KUČEROVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch has-children" data-key="97">  <div class="node">    <div class="couple"><div class="card " data-id="97">  <div class="topbar"></div>  <div class="avatar" title="Miroslav Podhorský">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name">MIROSLAV PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="98">  <div class="topbar"></div>  <div class="avatar" title="Hana Mrázová">        <span class="initials">HM</span>  </div>  <div class="txt">    <div class="name">HANA MRÁZOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="99">  <div class="node">    <div class="couple"><div class="card " data-id="99">  <div class="topbar"></div>  <div class="avatar" title="Lenka Podhorská">        <span class="initials">LP</span>  </div>  <div class="txt">    <div class="name">LENKA PODHORSKÁ</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="100">  <div class="topbar"></div>  <div class="avatar" title="Jaroslav Šulc">        <span class="initials">JŠ</span>  </div>  <div class="txt">    <div class="name">JAROSLAV ŠULC</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="101">  <div class="node">    <div class="couple"><div class="card " data-id="101">  <div class="topbar"></div>  <div class="avatar" title="Dominik Šulc">        <span class="initials">DŠ</span>  </div>  <div class="txt">    <div class="name">DOMINIK ŠULC</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="102">  <div class="node">    <div class="couple"><div class="card " data-id="102">  <div class="topbar"></div>  <div class="avatar" title="Martin Šulc">        <span class="initials">MŠ</span>  </div>  <div class="txt">    <div class="name">MARTIN ŠULC</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="103">  <div class="node">    <div class="couple"><div class="card " data-id="103">  <div class="topbar"></div>  <div class="avatar" title="Zbyněk Podhorský">        <span class="initials">ZP</span>  </div>  <div class="txt">    <div class="name">ZBYNĚK PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="163">  <div class="topbar"></div>  <div class="avatar" title="Kateřina">        <span class="initials">KA</span>  </div>  <div class="txt">    <div class="name">KATEŘINA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="164">  <div class="node">    <div class="couple"><div class="card " data-id="164">  <div class="topbar"></div>  <div class="avatar" title="Kateřina Podhorská">        <span class="initials">KP</span>  </div>  <div class="txt">    <div class="name">KATEŘINA PODHORSKÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="165">  <div class="node">    <div class="couple"><div class="card " data-id="165">  <div class="topbar"></div>  <div class="avatar" title="Vojtěch Podhorský">        <span class="initials">VP</span>  </div>  <div class="txt">    <div class="name">VOJTĚCH PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="166">  <div class="node">    <div class="couple"><div class="card " data-id="166">  <div class="topbar"></div>  <div class="avatar" title="Matěj Podhorský">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name">MATĚJ PODHORSKÝ</div>    <div class="subtitle">(2012–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li></ul></li><li class="branch has-children" data-key="104">  <div class="node">    <div class="couple"><div class="card " data-id="104">  <div class="topbar"></div>  <div class="avatar" title="Ladislav Podhorský">        <span class="initials">LP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/104.html">LADISLAV PODHORSKÝ</a></div>    <div class="subtitle">(7.1976–7.1976)</div>  </div></div><div class="card spouse" data-id="105">  <div class="topbar"></div>  <div class="avatar" title="Marie Horáčková">        <span class="initials">MH</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/105.html">MARIE HORÁČKOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="106">  <div class="node">    <div class="couple"><div class="card " data-id="106">  <div class="topbar"></div>  <div class="avatar" title="Roman Podhorský">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/106.html">ROMAN PODHORSKÝ</a></div>    <div class="subtitle">(10.3.1947–12.2006)</div>  </div></div><div class="card spouse" data-id="107">  <div class="topbar"></div>  <div class="avatar" title="Alena">        <span class="initials">AL</span>  </div>  <div class="txt">    <div class="name">ALENA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="108">  <div class="node">    <div class="couple"><div class="card " data-id="108">  <div class="topbar"></div>  <div class="avatar" title="Roman Podhorský">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name">ROMAN PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="109">  <div class="node">    <div class="couple"><div class="card " data-id="109">  <div class="topbar"></div>  <div class="avatar" title="Radek Podhorský">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name">RADEK PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="110">  <div class="node">    <div class="couple"><div class="card " data-id="110">  <div class="topbar"></div>  <div class="avatar" title="Martin Podhorský">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name">MARTIN PODHORSKÝ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="111">  <div class="node">    <div class="couple"><div class="card " data-id="111">  <div class="topbar"></div>  <div class="avatar" title="Ladislav Podhorský">        <span class="initials">LP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/111.html">LADISLAV PODHORSKÝ</a></div>    <div class="subtitle">(7.3.1945–)</div>  </div></div><div class="card spouse" data-id="112">  <div class="topbar"></div>  <div class="avatar" title="Naďa Kozlová">        <span class="initials">NK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/112.html">NAĎA KOZLOVÁ</a></div>    <div class="subtitle">(7.7.1950–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="113">  <div class="node">    <div class="couple"><div class="card " data-id="113">  <div class="topbar"></div>  <div class="avatar" title="Tomáš Podhorský">        <span class="initials">TP</span>  </div>  <div class="txt">    <div class="name">TOMÁŠ PODHORSKÝ</div>    <div class="subtitle">(14.2.1974–)</div>  </div></div><div class="card spouse" data-id="114">  <div class="topbar"></div>  <div class="avatar" title="Hana Tůmová">        <span class="initials">HT</span>  </div>  <div class="txt">    <div class="name">HANA TŮMOVÁ</div>    <div class="subtitle">(19.3.1975–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="115">  <div class="node">    <div class="couple"><div class="card " data-id="115">  <div class="topbar"></div>  <div class="avatar" title="Lukáš Podhorský">        <span class="initials">LP</span>  </div>  <div class="txt">    <div class="name">LUKÁŠ PODHORSKÝ</div>    <div class="subtitle">(10.7.2006–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="153">  <div class="node">    <div class="couple"><div class="card " data-id="153">  <div class="topbar"></div>  <div class="avatar" title="Martin Podhorský">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name">MARTIN PODHORSKÝ</div>    <div class="subtitle">(7.8.2009–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch" data-key="116">  <div class="node">    <div class="couple"><div class="card " data-id="116">  <div class="topbar"></div>  <div class="avatar" title="Jana Podhorská">        <span class="initials">JP</span>  </div>  <div class="txt">    <div class="name">JANA PODHORSKÁ</div>    <div class="subtitle">(15.2.1976–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch has-children" data-key="117">  <div class="node">    <div class="couple"><div class="card " data-id="117">  <div class="topbar"></div>  <div class="avatar" title="Marie Podhorská">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/117.html">MARIE PODHORSKÁ</a></div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="118">  <div class="topbar"></div>  <div class="avatar" title="František Uhlík">        <span class="initials">FU</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/118.html">FRANTIŠEK UHLÍK</a></div>    <div class="subtitle">(16.2.1898–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="119">  <div class="node">    <div class="couple"><div class="card " data-id="119">  <div class="topbar"></div>  <div class="avatar" title="Anna Uhlíková">        <span class="initials">AU</span>  </div>  <div class="txt">    <div class="name">ANNA UHLÍKOVÁ</div>    <div class="subtitle">(14.3.1937–)</div>  </div></div><div class="card spouse" data-id="120">  <div class="topbar"></div>  <div class="avatar" title="Eduard Kočí">        <span class="initials">EK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/120.html">EDUARD KOČÍ</a></div>    <div class="subtitle">(5.12.1936–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch has-children" data-key="121">  <div class="node">    <div class="couple"><div class="card " data-id="121">  <div class="topbar"></div>  <div class="avatar" title="Jiří Kočí">        <span class="initials">JK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/121.html">JIŘÍ KOČÍ</a></div>    <div class="subtitle">(10.12.1966–)</div>  </div></div><div class="card spouse" data-id="122">  <div class="topbar"></div>  <div class="avatar" title="Olga Školová">        <span class="initials">OŠ</span>  </div>  <div class="txt">    <div class="name">OLGA ŠKOLOVÁ</div>    <div class="subtitle">(29.3.1969–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="123">  <div class="node">    <div class="couple"><div class="card " data-id="123">  <div class="topbar"></div>  <div class="avatar" title="Dominika Kočí">        <span class="initials">DK</span>  </div>  <div class="txt">    <div class="name">DOMINIKA KOČÍ</div>    <div class="subtitle">(21.5.1989–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="124">  <div class="node">    <div class="couple"><div class="card " data-id="124">  <div class="topbar"></div>  <div class="avatar" title="Jiří Kočí">        <span class="initials">JK</span>  </div>  <div class="txt">    <div class="name">JIŘÍ KOČÍ</div>    <div class="subtitle">(2.6.1987–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="125">  <div class="node">    <div class="couple"><div class="card " data-id="125">  <div class="topbar"></div>  <div class="avatar" title="Eduard Kočí">        <span class="initials">EK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/125.html">EDUARD KOČÍ</a></div>    <div class="subtitle">(28.5.2002–2002)</div>  </div></div><div class="card spouse" data-id="126">  <div class="topbar"></div>  <div class="avatar" title="Marie Holáková">        <span class="initials">MH</span>  </div>  <div class="txt">    <div class="name">MARIE HOLÁKOVÁ</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="127">  <div class="node">    <div class="couple"><div class="card " data-id="127">  <div class="topbar"></div>  <div class="avatar" title="Kristýna Kočí">        <span class="initials">KK</span>  </div>  <div class="txt">    <div class="name">KRISTÝNA KOČÍ</div>    <div class="subtitle">(31.3.1987–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="128">  <div class="node">    <div class="couple"><div class="card " data-id="128">  <div class="topbar"></div>  <div class="avatar" title="Marie Kočí">        <span class="initials">MK</span>  </div>  <div class="txt">    <div class="name">MARIE KOČÍ</div>    <div class="subtitle">(25.2.1984–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch has-children" data-key="129">  <div class="node">    <div class="couple"><div class="card " data-id="129">  <div class="topbar"></div>  <div class="avatar" title="František Uhlík">        <span class="initials">FU</span>  </div>  <div class="txt">    <div class="name">FRANTIŠEK UHLÍK</div>    <div class="subtitle">(23.10.1938–7.9.1990)</div>  </div></div><div class="card spouse" data-id="130">  <div class="topbar"></div>  <div class="avatar" title="Marie Komrzková">        <span class="initials">MK</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/130.html">MARIE KOMRZKOVÁ</a></div>    <div class="subtitle">(16.4.1945–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="131">  <div class="node">    <div class="couple"><div class="card " data-id="131">  <div class="topbar"></div>  <div class="avatar" title="Jiří Uhlík">        <span class="initials">JU</span>  </div>  <div class="txt">    <div class="name">JIŘÍ UHLÍK</div>    <div class="subtitle">(1961–)</div>  </div></div><div class="card spouse" data-id="132">  <div class="topbar"></div>  <div class="avatar" title="Eva Velková">        <span class="initials">EV</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/132.html">EVA VELKOVÁ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="133">  <div class="node">    <div class="couple"><div class="card " data-id="133">  <div class="topbar"></div>  <div class="avatar" title="Irena Uhlíková">        <span class="initials">IU</span>  </div>  <div class="txt">    <div class="name">IRENA UHLÍKOVÁ</div>    <div class="subtitle"></div>  </div></div><div class="card spouse" data-id="134">  <div class="topbar"></div>  <div class="avatar" title="Oldřich Hadrava">        <span class="initials">OH</span>  </div>  <div class="txt">    <div class="name">OLDŘICH HADRAVA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li></ul></li><li class="branch" data-key="135">  <div class="node">    <div class="couple"><div class="card " data-id="135">  <div class="topbar"></div>  <div class="avatar" title="Václav Podhorský">        <span class="initials">VP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/135.html">VÁCLAV PODHORSKÝ</a></div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch has-children" data-key="154">  <div class="node">    <div class="couple"><div class="card " data-id="154">  <div class="topbar"></div>  <div class="avatar" title="Marie Podhorská">        <span class="initials">MP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/154.html">MARIE PODHORSKÁ</a></div>    <div class="subtitle">(24.2.1873–1902)</div>  </div></div><div class="card spouse" data-id="155">  <div class="topbar"></div>  <div class="avatar" title="Karel Sluka">        <span class="initials">KS</span>  </div>  <div class="txt">    <div class="name">KAREL SLUKA</div>    <div class="subtitle"></div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete subtree" title="Delete node and children">✕</button>    </div>  </div>  <ul class="children"><li class="branch" data-key="156">  <div class="node">    <div class="couple"><div class="card " data-id="156">  <div class="topbar"></div>  <div class="avatar" title="Marie Sluková">        <span class="initials">MS</span>  </div>  <div class="txt">    <div class="name">MARIE SLUKOVÁ</div>    <div class="subtitle">(1896–1973)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="157">  <div class="node">    <div class="couple"><div class="card " data-id="157">  <div class="topbar"></div>  <div class="avatar" title="Růžena Sluková">        <span class="initials">RS</span>  </div>  <div class="txt">    <div class="name">RŮŽENA SLUKOVÁ</div>    <div class="subtitle">(1898–1990)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="158">  <div class="node">    <div class="couple"><div class="card " data-id="158">  <div class="topbar"></div>  <div class="avatar" title="Karel Sluka">        <span class="initials">KS</span>  </div>  <div class="txt">    <div class="name">KAREL SLUKA</div>    <div class="subtitle">(6.11.1899–14.11.1899)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li><li class="branch" data-key="159">  <div class="node">    <div class="couple"><div class="card " data-id="159">  <div class="topbar"></div>  <div class="avatar" title="Karel František Sluka">        <span class="initials">KS</span>  </div>  <div class="txt">    <div class="name">KAREL FRANTIŠEK SLUKA</div>    <div class="subtitle">(1900–1918)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch" data-key="160">  <div class="node">    <div class="couple"><div class="card " data-id="160">  <div class="topbar"></div>  <div class="avatar" title="Růžena Podhorská">        <span class="initials">RP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/160.html">RŮŽENA PODHORSKÁ</a></div>    <div class="subtitle">(+1974)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch" data-key="151">  <div class="node">    <div class="couple"><div class="card " data-id="151">  <div class="topbar"></div>  <div class="avatar" title="Anna Podhorská">        <span class="initials">AP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/151.html">ANNA PODHORSKÁ</a></div>    <div class="subtitle">(1847–14.5.1867)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch" data-key="145">  <div class="node">    <div class="couple"><div class="card " data-id="145">  <div class="topbar"></div>  <div class="avatar" title="Anna Podhorská">        <span class="initials">AP</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/145.html">ANNA PODHORSKÁ</a></div>    <div class="subtitle">(1807–22.8.1813)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li><li class="branch" data-key="141">  <div class="node">    <div class="couple"><div class="card " data-id="141">  <div class="topbar"></div>  <div class="avatar" title="Thomas Bárta">        <span class="initials">TB</span>  </div>  <div class="txt">    <div class="name"><a href="../stranky/141.html">THOMAS BÁRTA</a></div>    <div class="subtitle">(6.7.1983–)</div>  </div></div></div>    <div class="nodeBtns">      <button class="focus" type="button" aria-label="Focus branch" title="Zaměřit větev">↕</button>      <button class="del" type="button" aria-label="Delete node" title="Delete node">✕</button>    </div>  </div></li></ul></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('canvas');
+  const treeRoot = document.getElementById('treeRoot');
+
+  // ---- Pan + Zoom ----
+  let scale = 1;
+  let tx = 40;
+  let ty = 40;
+
+  const SCALE_MIN = 0.2;
+  const SCALE_MAX = 3;
+
+  let raf = 0;
+  function applyTransform() {
+    // translate3d triggers GPU compositing on most devices
+    canvas.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+  }
+  function scheduleTransform() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      applyTransform();
+      updateUrlState();
+    });
+  }
+  function clampScale(s) {
+    return Math.min(SCALE_MAX, Math.max(SCALE_MIN, s));
+  }
+  function resetView() {
+    scale = 1;
+    tx = 40;
+    ty = 40;
+    scheduleTransform();
+  }
+  applyTransform();
+
+  function setScaleAt(nextScale, cx, cy) {
+    const prev = scale;
+    const next = clampScale(nextScale);
+    scale = next;
+    // keep point (cx,cy) stable while scaling
+    tx = cx - (cx - tx) * (scale / prev);
+    ty = cy - (cy - ty) * (scale / prev);
+    scheduleTransform();
+  }
+
+  function zoomAt(factor, cx, cy) {
+    setScaleAt(scale * factor, cx, cy);
+  }
+
+  document.getElementById('zoomIn').addEventListener('click', () => zoomAt(1.2, stage.clientWidth/2, stage.clientHeight/2));
+  document.getElementById('zoomOut').addEventListener('click', () => zoomAt(1/1.2, stage.clientWidth/2, stage.clientHeight/2));
+  document.getElementById('reset').addEventListener('click', resetView);
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.12 : 1/1.12;
+    zoomAt(factor, cx, cy);
+  }, { passive: false });
+
+  // ---- Pointer handling (pan + pinch) ----
+  const pointers = new Map();
+  let panning = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+
+  function isInteractiveTarget(t) {
+    return t.closest('a, button, input, textarea, select');
+  }
+
+  function dist(a, b) {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    return Math.hypot(dx, dy);
+  }
+  function midpoint(a, b) {
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+
+  stage.addEventListener('pointerdown', (e) => {
+    // allow tapping links/buttons without panning
+    if (isInteractiveTarget(e.target)) return;
+
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stage.setPointerCapture(e.pointerId);
+
+    if (pointers.size === 1) {
+      panning = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      stage.classList.add('panning');
+    } else if (pointers.size === 2) {
+      // start pinch
+      panning = false;
+      stage.classList.add('panning');
+      const pts = Array.from(pointers.values());
+      pinchStartDist = dist(pts[0], pts[1]);
+      pinchStartScale = scale;
+    }
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const d = dist(pts[0], pts[1]);
+      if (pinchStartDist > 0) {
+        const m = midpoint(pts[0], pts[1]);
+        const next = pinchStartScale * (d / pinchStartDist);
+        // zoom around the midpoint of the two fingers
+        const rect = stage.getBoundingClientRect();
+        setScaleAt(next, m.x - rect.left, m.y - rect.top);
+      }
+      return;
+    }
+
+    if (!panning) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+
+    tx += dx;
+    ty += dy;
+    scheduleTransform();
+  });
+
+  function endPointer(e) {
+    if (pointers.has(e.pointerId)) pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      panning = false;
+      stage.classList.remove('panning');
+      pinchStartDist = 0;
+    } else if (pointers.size === 1) {
+      // after pinch end, allow panning with the remaining finger
+      const only = Array.from(pointers.values())[0];
+      panning = true;
+      lastX = only.x;
+      lastY = only.y;
+      pinchStartDist = 0;
+    }
+  }
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+
+  // ---- Tree init (delete buttons + avatar fallback) ----
+  function initTree() {
+    // avatar fallback
+    treeRoot.querySelectorAll('.avatar img').forEach(img => {
+      if (img.complete && img.naturalWidth > 0) {
+        img.parentElement.classList.add('has-img');
+        return;
+      }
+      img.addEventListener('load', () => img.parentElement.classList.add('has-img'), { once: true });
+      img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
+    });
+
+    // focus buttons
+    treeRoot.querySelectorAll('button.focus').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const li = btn.closest('li.branch');
+        if (!li) return;
+        applyFocusTo(li);
+      });
+    });
+
+    // delete buttons
+    treeRoot.querySelectorAll('button.del').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const li = btn.closest('li.branch');
+        if (!li) return;
+        const key = li.getAttribute('data-key') || '';
+        if (key) deletedKeys.add(key);
+        li.classList.add('removing');
+        window.setTimeout(() => { li.remove(); updateUrlState(); }, 190);
+      });
+    });
+  }
+
+
+
+  // ---- Focus (solo) feature ----
+  // Keep only: target branch + its descendants + its ancestors.
+  let focusKey = '';
+  const deletedKeys = new Set();
+
+  function allBranches() {
+    return Array.from(treeRoot.querySelectorAll('li.branch'));
+  }
+  function branchByKey(key) {
+    return treeRoot.querySelector(`li.branch[data-key="${CSS.escape(key)}"]`);
+  }
+  function parentBranch(li) {
+    return li?.parentElement?.closest('li.branch') || null;
+  }
+  function markFocusButtons() {
+    treeRoot.querySelectorAll('button.focus').forEach(b => b.classList.remove('active'));
+    if (!focusKey) return;
+    const li = branchByKey(focusKey);
+    if (!li) return;
+    const btn = li.querySelector(':scope > .node .focus');
+    if (btn) btn.classList.add('active');
+  }
+
+  function clearFocus() {
+    focusKey = '';
+    allBranches().forEach(li => li.classList.remove('hidden'));
+    markFocusButtons();
+    updateUrlState();
+  }
+
+  function applyFocusTo(li) {
+    if (!li) return;
+    const key = li.getAttribute('data-key') || '';
+    if (!key) return;
+
+    // toggle behavior
+    if (focusKey === key) {
+      clearFocus();
+      return;
+    }
+
+    focusKey = key;
+    const keep = new Set();
+
+    // descendants incl. itself
+    keep.add(li);
+    li.querySelectorAll('li.branch').forEach(x => keep.add(x));
+
+    // ancestors
+    let p = parentBranch(li);
+    while (p) {
+      keep.add(p);
+      p = parentBranch(p);
+    }
+
+    // hide everything not in keep
+    allBranches().forEach(x => {
+      if (keep.has(x)) x.classList.remove('hidden');
+      else x.classList.add('hidden');
+    });
+
+    markFocusButtons();
+  }
+
+
+
+
+  // keep a snapshot for refresh
+  const initialTreeHTML = treeRoot.innerHTML;
+
+  document.getElementById('refresh').addEventListener('click', () => {
+    treeRoot.innerHTML = initialTreeHTML;
+    initTree();
+    resetView();
+    // reapply state from URL after refresh
+    applyStateFromUrl();
+  });
+initTree();
+  applyStateFromUrl();
+})();
+</script>
+</body>
+</html>

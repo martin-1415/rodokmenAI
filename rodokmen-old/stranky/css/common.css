@@ -1,0 +1,19 @@
+body{
+    display: block;
+    width: 80vw;
+    margin:auto;
+}
+
+embed{
+    width:60vw;
+    height: 80vh;
+    margin-left: 10vw;
+}
+
+img{
+    margin:20px;
+}
+
+h1,h2{
+    text-align: center;
+}

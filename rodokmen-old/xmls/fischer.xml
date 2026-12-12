@@ -1,0 +1,59 @@
+<!--
+
+<pot jm="" id=""><druh jm="" pr=""  id=""></druh>
+-->
+<rodokF>
+	<pot jm="Josef" pr="Fischer" nar="1898" um="27.2.1982" ht="f1.htm" id="f1"><druh jm="Božena" pr="Školová" nar="1897" um="1942" id="f2" ht="f2.htm"></druh><druh jm="Marie" pr="" nar="" um="" id="f27" ht=""></druh>
+		<pot jm="Anna" pr="Fischerová" nar="12.11.1924" um="" ht="f3.htm" id="f3"><druh jm="Hugo" pr="Sláma"  id="f4" ht="f4.htm" ></druh>
+   <pot jm="Hana" pr="Slámová" nar="24.2.1952" um="" ht="" id="f10"><druh jm="Pavel" pr="Lach" nar="17.5.1948" um="" id="f11" ht=""></druh>
+		  <pot jm="Pavel" pr="Lach" nar="23.2.1978" um="" ht="" id="f12"><druh jm="Jana" pr="Haltufová" nar="" um="" id="f13" ht=""></druh><druh jm="Simona" pr="Havlištová" nar="9.4.1985" um="" id="f26" ht=""></druh>
+     <pot jm="Kateřina" pr="Lachová" nar="2001" um="" ht="" id="f14"></pot>
+     <pot jm="Tomáš" pr="Lach" nar="" um="" ht="" id="f15"></pot>
+     <pot jm="Sofie" pr="Lachová" id="f27"></pot>
+    </pot>
+    <pot jm="Gabriela" pr="Lachová" nar="18.7.1979" um="" ht="" id="f16"><druh jm="Lukáš" pr="Hejzlar" nar="14.5.1977" um="" id="f17" ht=""></druh>
+     <pot jm="Sebastián" pr="Hejzlar" nar="28.8.2012" um="" ht="" id="f18"></pot>
+    </pot>
+   </pot>
+  </pot>
+		<pot jm="Jan" pr="Fischer"  id="12" ht="12.htm"><druh jm="Růžena" pr="Kalousová" nar="24.5.1929" um ="21.10.2013" id="11" ht="11.html"></druh>
+			<pot jm="Jiří" pr="Fischer" nar="23.9.1958" um="" ht="" id="13"><druh jm="Jana" pr="Nedvědová" nar="29.12.1964" id="14" ht="14.html"></druh>
+				<pot jm="Jiří" pr="Fišer" nar="23.11.1984" um=" " id="15"><druh id="167" info="Lenka Karlinová" ></druh>
+				         <pot id="192" info="Rozalie Fišer"></pot>
+				</pot>
+				<pot jm="Martin" pr="Fišer" nar="20.3.1986"  id="0"><druh id="168" info="Šárka Řezáčková"></druh>
+					<pot id="169" info="Laura Fišerova 2020"></pot>
+					<pot id="191" info="Mia Fišerova 2022"></pot>
+					<pot id="195" info="Ameli Fišerova"></pot>
+				</pot>
+			</pot>
+			<pot jm="Vladimír" pr="Fischer" nar="24.6.1961" ht="17.html" id="17"><druh jm="Helena" pr="Lakotová" nar="" id="18" ht="18.html"></druh>
+				<pot jm="Lucie" pr="Sedláková" nar="" id="19">
+					 <pot jm="Nadia" pr="Murray" nar="" id="20"></pot>
+					 <pot jm="Lilah" pr="Murray" nar="" id="21"></pot>
+				</pot>
+				<pot jm="Philip" pr="Fischer" nar="" id="22"><druh id="170"  info="Jessica Fischer" ></druh>
+				                    <pot id="193"  info="Emerson"></pot>
+                                                    <pot id="194"  info="Miroslav"></pot>
+				</pot>
+			</pot>
+		</pot>
+  <pot jm="Václav" pr="Fischer"  id="f5" ht="f5.htm"><druh jm="Lída" pr="" id="f25"></druh>
+   <pot jm="Lída Fischerová" pr="" nar="" um="" ht="" id="f19"></pot>
+  </pot>
+		<pot jm="Josef" pr="Fischer" id="f6" ht="f6.htm"><druh jm="Olga" pr="" id="f7"></druh>
+   <pot jm="Josef" pr="Fišer" nar="" um="" ht="" id="f26"><druh jm="Krystýna" pr="" id="f20"></druh>
+   </pot>
+   <pot jm="Oldřich" pr="Fišer" nar="" um="" ht="" id="f21">
+   </pot>
+   <pot jm="Vladimír" pr="Fišer" nar="" um="" ht="f22.htm" id="f22"><druh jm="Irena" pr="" id="f23"></druh>
+   </pot>
+   <pot jm="Miroslava" pr="Fišerová"  id="f24" ht=""></pot>
+   <pot jm="Nataša" pr="Fišerová"  id="f25" ht=""></pot>
+  </pot>
+		<pot jm="Jiří" pr="Fischer"  id="f8" ht="f8.html" ></pot>
+		<pot jm="Božena" pr="Fischerová"  id="f9" ht="f9.htm"></pot>
+	</pot>
+ <pot info="Pavla Fišer"  id="f28" ></pot>
+</rodokF>
+
